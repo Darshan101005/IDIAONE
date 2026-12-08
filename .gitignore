@@ -13,6 +13,8 @@ tmp/
 .local/
 *.log
 *.tmp
+*.mp4
+*.webm
 
 # Tests, dev-only tooling, and test results
 tests/

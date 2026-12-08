@@ -23,8 +23,6 @@ import {
   Twitter,
   MapPin,
   Clock,
-  Mail,
-  Phone,
 } from 'lucide-react';
 import { useAuth, useTheme } from './context';
 import { Brand, Spinner, UserAvatar } from './components';
@@ -265,33 +263,6 @@ function PublicLayout() {
                 <div>
                   <strong>Awards Gala</strong>
                   <span>03:00 PM – 07:30 PM</span>
-                </div>
-              </li>
-            </ul>
-          </div>
-
-          <div className="footer-col">
-            <h4>CONTACT DESK</h4>
-            <ul className="footer-info-list">
-              <li>
-                <Mail size={15} />
-                <div>
-                  <strong>Honors &amp; Nominations</strong>
-                  <span>honors@idiaone.com</span>
-                </div>
-              </li>
-              <li>
-                <Mail size={15} />
-                <div>
-                  <strong>Partners &amp; Media</strong>
-                  <span>partners@idiaone.com · hi@idiaone.com</span>
-                </div>
-              </li>
-              <li>
-                <Phone size={15} />
-                <div>
-                  <strong>Enquiries</strong>
-                  <span>+91 81388 35381</span>
                 </div>
               </li>
             </ul>
