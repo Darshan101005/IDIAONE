@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import toast from 'react-hot-toast';
 import { api } from './api';
 export function useDebounce<T>(value: T, ms = 300) {
   const [debounced, setDebounced] = useState(value);
@@ -22,7 +23,10 @@ export function useResource<T>(path: string) {
         if (live) setData(v);
       })
       .catch((e) => {
-        if (live) setError(e.message);
+        if (live) {
+          setError(e.message);
+          toast.error(e.message, { id: `fetch-err-${path}` });
+        }
       })
       .finally(() => {
         if (live) setLoading(false);

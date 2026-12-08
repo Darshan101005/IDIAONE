@@ -1,5 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import toast from 'react-hot-toast';
 import {
   ArrowUpRight,
   BookmarkCheck,
@@ -379,20 +380,15 @@ export function AuthPage({ register = false }: { register?: boolean }) {
   const { user, setUser } = useAuth(),
     navigate = useNavigate(),
     [params] = useSearchParams(),
-    [error, setError] = useState(''),
     [busy, setBusy] = useState(false),
     [show, setShow] = useState(false);
   const next = params.get('next');
   const safeNext = next?.startsWith('/') && !next.startsWith('//') ? next : '/my-nominations';
   useEffect(() => {
-    setError('');
-  }, [register]);
-  useEffect(() => {
     if (user) navigate(user.role === 'admin' && !next ? '/admin' : safeNext, { replace: true });
   }, [user, navigate, next, safeNext]);
   async function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    setError('');
     setBusy(true);
     const form = new FormData(e.currentTarget);
     try {
@@ -404,13 +400,18 @@ export function AuthPage({ register = false }: { register?: boolean }) {
           password: form.get('password'),
         }),
       );
+      toast.success(
+        register
+          ? `Account created! Welcome, ${data.user.name}.`
+          : `Welcome back, ${data.user.name}.`,
+      );
       setUser(data.user);
     } catch (e) {
-      setError(
+      const msg =
         e instanceof RequestError && e.details
           ? e.details.map((d) => d.message).join(' ')
-          : (e as Error).message,
-      );
+          : (e as Error).message;
+      toast.error(msg);
     } finally {
       setBusy(false);
     }
@@ -448,7 +449,6 @@ export function AuthPage({ register = false }: { register?: boolean }) {
             ? 'Create your account to submit and track your 2026 OCAI nominations.'
             : 'Sign in to access your nominations and jury updates.'}
         </p>
-        {error && <ErrorBox message={error} />}
         <form onSubmit={submit} className="form-stack">
           {register && (
             <label>
@@ -482,10 +482,10 @@ export function AuthPage({ register = false }: { register?: boolean }) {
                 name="password"
                 type={show ? 'text' : 'password'}
                 autoComplete={register ? 'new-password' : 'current-password'}
-                minLength={register ? 12 : 1}
+                minLength={register ? 8 : 1}
                 maxLength={72}
                 required
-                placeholder={register ? 'Create a strong password' : 'Enter your password'}
+                placeholder={register ? 'At least 8 characters' : 'Enter your password'}
               />
               <button
                 type="button"
@@ -495,9 +495,7 @@ export function AuthPage({ register = false }: { register?: boolean }) {
                 {show ? <EyeOff size={18} /> : <Eye size={18} />}
               </button>
             </div>
-            {register && (
-              <small>Use at least 12 characters. A memorable passphrase works well.</small>
-            )}
+            {register && <small>Minimum 8 characters.</small>}
           </label>
           <button className="button full" disabled={busy}>
             {busy ? 'Please wait…' : register ? 'Create my account' : 'Sign in'}
@@ -673,13 +671,15 @@ export function NominatePage() {
         }),
       );
       setCreated(result.nomination);
+      toast.success(`Nomination submitted! Reference: ${result.nomination.nominationId}`);
       await refresh().catch(() => {});
     } catch (e) {
-      setSubmitError(
+      const msg =
         e instanceof RequestError && e.details
           ? e.details.map((d) => `${d.field}: ${d.message}`).join(' ')
-          : (e as Error).message,
-      );
+          : (e as Error).message;
+      setSubmitError(msg);
+      toast.error(msg);
     } finally {
       setBusy(false);
     }

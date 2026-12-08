@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
+import toast from 'react-hot-toast';
 import {
   Users,
   ClipboardList,
@@ -189,9 +190,12 @@ export function AdminNominations() {
         send('PATCH', { status: reviewStatus, remarks, revision: selected.revision }),
       );
       setSelected(null);
+      toast.success(`Nomination updated to ${reviewStatus}.`);
       reload();
     } catch (e) {
-      setSaveError((e as Error).message);
+      const msg = (e as Error).message;
+      setSaveError(msg);
+      toast.error(msg);
     } finally {
       setSaving(false);
     }
@@ -366,13 +370,17 @@ export function AdminAwards() {
         send(editing === 'new' ? 'POST' : 'PATCH', form),
       );
       setEditing(null);
+      toast.success(
+        editing === 'new' ? 'Award category created.' : 'Award category updated.',
+      );
       reload();
     } catch (e) {
-      setSaveError(
+      const msg =
         e instanceof RequestError && e.details
           ? e.details.map((d) => d.message).join(' ')
-          : (e as Error).message,
-      );
+          : (e as Error).message;
+      setSaveError(msg);
+      toast.error(msg);
     } finally {
       setSaving(false);
     }
@@ -566,7 +574,6 @@ export function AdminUsers() {
     [adminForm, setAdminForm] = useState({ name: '', email: '', password: '' }),
     [adminSaving, setAdminSaving] = useState(false),
     [adminError, setAdminError] = useState(''),
-    [adminNotice, setAdminNotice] = useState(''),
     debounced = useDebounce(search);
   const { data, error, loading, reload } = useResource<PageData<ListedUser>>(
     `/admin/users?${queryString({ page, search: debounced, limit: 10 })}`,
@@ -579,13 +586,14 @@ export function AdminUsers() {
       const res = await api<{ user: User }>('/admin/admins', send('POST', adminForm));
       setAddingAdmin(false);
       setAdminForm({ name: '', email: '', password: '' });
-      setAdminNotice(`Administrator ${res.user.name} (${res.user.email}) added.`);
+      toast.success(`Administrator ${res.user.name} (${res.user.email}) added.`);
     } catch (e) {
-      setAdminError(
+      const msg =
         e instanceof RequestError && e.details
           ? e.details.map((d) => d.message).join(' ')
-          : (e as Error).message,
-      );
+          : (e as Error).message;
+      setAdminError(msg);
+      toast.error(msg);
     } finally {
       setAdminSaving(false);
     }
@@ -608,12 +616,6 @@ export function AdminUsers() {
           </button>
         }
       />
-      {adminNotice && (
-        <div className="info-note" style={{ marginBottom: 18 }}>
-          <ShieldCheck size={18} />
-          <span>{adminNotice}</span>
-        </div>
-      )}
       <div className="data-toolbar">
         <SearchBox
           value={search}

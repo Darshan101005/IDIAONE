@@ -15,7 +15,7 @@ export const registerSchema = z
     email,
     password: z
       .string()
-      .min(12)
+      .min(8, 'Password must be at least 8 characters.')
       .max(72)
       .refine((v) => Buffer.byteLength(v, 'utf8') <= 72, 'Password must be at most 72 bytes.'),
   })

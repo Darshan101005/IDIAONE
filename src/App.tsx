@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Routes, Route, Link, NavLink, Navigate, Outlet, useLocation } from 'react-router-dom';
+import toast, { Toaster } from 'react-hot-toast';
 import {
   Layers,
   LayoutDashboard,
@@ -10,11 +11,28 @@ import {
   X,
   ShieldCheck,
   ExternalLink,
+  Sun,
+  Moon,
 } from 'lucide-react';
-import { useAuth } from './context';
-import { Brand, Spinner, ErrorBox } from './components';
+import { useAuth, useTheme } from './context';
+import { Brand, Spinner } from './components';
 import { Home, AuthPage, AwardsPage, NominatePage, MyNominations } from './customer';
 import { AdminDashboard, AdminNominations, AdminAwards, AdminUsers } from './admin';
+
+function ThemeToggle() {
+  const { theme, toggleTheme } = useTheme();
+  return (
+    <button
+      type="button"
+      className="icon-button theme-toggle"
+      aria-label={theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'}
+      title={theme === 'dark' ? 'Light theme' : 'Dark theme'}
+      onClick={toggleTheme}
+    >
+      {theme === 'dark' ? <Sun size={18} /> : <Moon size={18} />}
+    </button>
+  );
+}
 
 function Protected({ admin = false }: { admin?: boolean }) {
   const { user, loading } = useAuth();
@@ -34,12 +52,24 @@ function Protected({ admin = false }: { admin?: boolean }) {
 function PublicLayout() {
   const { user, logout } = useAuth(),
     [open, setOpen] = useState(false),
-    [error, setError] = useState('');
+    [profileOpen, setProfileOpen] = useState(false);
   const location = useLocation();
   useEffect(() => {
     setOpen(false);
+    setProfileOpen(false);
     window.scrollTo(0, 0);
   }, [location.pathname]);
+
+  async function handleLogout() {
+    setProfileOpen(false);
+    try {
+      await logout();
+      toast.success('Signed out successfully.');
+    } catch (e) {
+      toast.error((e as Error).message);
+    }
+  }
+
   return (
     <>
       <a className="skip-link" href="#main">
@@ -58,19 +88,51 @@ function PublicLayout() {
             <a href="/#how-it-works">How it works</a>
           </nav>
           <div className="nav-actions">
+            <ThemeToggle />
             {user ? (
-              <>
-                <span className="avatar" title={user.name}>
-                  {user.name.slice(0, 1)}
-                </span>
+              <div
+                className={profileOpen ? 'profile-menu open' : 'profile-menu'}
+                onMouseLeave={() => setProfileOpen(false)}
+              >
                 <button
-                  className="icon-button"
-                  aria-label="Sign out"
-                  onClick={() => logout().catch((e) => setError(e.message))}
+                  type="button"
+                  className="avatar avatar-trigger"
+                  aria-label="Account menu"
+                  aria-expanded={profileOpen}
+                  onClick={() => setProfileOpen((v) => !v)}
                 >
-                  <LogOut size={18} />
+                  {user.name.slice(0, 1).toUpperCase()}
                 </button>
-              </>
+                <div className="profile-popover" role="menu">
+                  <div className="profile-popover-card">
+                    <div className="profile-popover-head">
+                      <span className="avatar">{user.name.slice(0, 1).toUpperCase()}</span>
+                      <div className="profile-popover-meta">
+                        <strong>{user.name}</strong>
+                        <span className="profile-email">{user.email}</span>
+                      </div>
+                    </div>
+                    <div className="profile-popover-tags">
+                      <span className={`role-badge role-${user.role}`}>
+                        {user.role === 'admin' ? 'Administrator' : 'Creator'}
+                      </span>
+                      {user.role !== 'admin' && (
+                        <span className="profile-quota">{user.nominationCount} / 2 nominations</span>
+                      )}
+                    </div>
+                    <div className="profile-popover-divider" />
+                    <button
+                      type="button"
+                      role="menuitem"
+                      className="profile-logout-btn"
+                      onClick={handleLogout}
+                    >
+                      <LogOut size={16} />
+                      Sign out
+                    </button>
+                  </div>
+                </div>
+              </div>
             ) : (
               <>
                 <Link className="nav-login" to="/login">
@@ -91,7 +153,6 @@ function PublicLayout() {
           </div>
         </div>
       </header>
-      {error && <ErrorBox message={error} />}
       <main id="main">
         <Outlet />
       </main>
@@ -119,10 +180,19 @@ function PublicLayout() {
 
 function AdminLayout() {
   const { user, logout } = useAuth(),
-    [open, setOpen] = useState(false),
-    [error, setError] = useState('');
+    [open, setOpen] = useState(false);
   const location = useLocation();
   useEffect(() => setOpen(false), [location.pathname]);
+
+  async function handleLogout() {
+    try {
+      await logout();
+      toast.success('Signed out successfully.');
+    } catch (e) {
+      toast.error((e as Error).message);
+    }
+  }
+
   return (
     <div className="admin-layout">
       <a className="skip-link" href="#admin-main">
@@ -154,7 +224,7 @@ function AdminLayout() {
           <Link to="/">
             Visit creator portal <ExternalLink size={15} />
           </Link>
-          <button onClick={() => logout().catch((e) => setError(e.message))}>
+          <button className="sidebar-logout" onClick={handleLogout}>
             <LogOut size={17} /> Sign out
           </button>
         </div>
@@ -171,16 +241,18 @@ function AdminLayout() {
           <span>
             OCAI Awards <span className="header-slash">/</span> <strong>2026 Edition</strong>
           </span>
-          <div className="admin-identity">
-            <span className="avatar">{user?.name.slice(0, 1)}</span>
-            <span>
-              {user?.name}
-              <small>Administrator</small>
-            </span>
+          <div className="admin-header-right">
+            <ThemeToggle />
+            <div className="admin-identity">
+              <span className="avatar">{user?.name.slice(0, 1).toUpperCase()}</span>
+              <span>
+                {user?.name}
+                <small>Administrator</small>
+              </span>
+            </div>
           </div>
         </header>
         <main id="admin-main" className="admin-main">
-          {error && <ErrorBox message={error} />}
           <Outlet />
         </main>
         <footer className="admin-footer">
@@ -192,39 +264,72 @@ function AdminLayout() {
 }
 
 export default function App() {
+  const { theme } = useTheme();
   return (
-    <Routes>
-      <Route element={<PublicLayout />}>
-        <Route index element={<Home />} />
-        <Route path="awards" element={<AwardsPage />} />
-        <Route path="login" element={<AuthPage />} />
-        <Route path="register" element={<AuthPage register />} />
-        <Route element={<Protected />}>
-          <Route path="nominate/:awardId" element={<NominatePage />} />
-          <Route path="my-nominations" element={<MyNominations />} />
+    <>
+      <Toaster
+        position="top-right"
+        toastOptions={{
+          duration: 4200,
+          style:
+            theme === 'dark'
+              ? {
+                  background: '#241019',
+                  color: '#f7eee4',
+                  border: '1px solid rgba(224, 182, 108, 0.32)',
+                  borderRadius: '12px',
+                  fontSize: '0.86rem',
+                  boxShadow: '0 18px 40px rgba(0, 0, 0, 0.45)',
+                }
+              : {
+                  background: '#fffdfa',
+                  color: '#320919',
+                  border: '1px solid rgba(196, 146, 62, 0.34)',
+                  borderRadius: '12px',
+                  fontSize: '0.86rem',
+                  boxShadow: '0 16px 36px rgba(45, 9, 24, 0.14)',
+                },
+          success: {
+            iconTheme: { primary: '#c4923e', secondary: theme === 'dark' ? '#1b0b12' : '#fffdfa' },
+          },
+          error: {
+            iconTheme: { primary: '#dc2638', secondary: '#ffffff' },
+          },
+        }}
+      />
+      <Routes>
+        <Route element={<PublicLayout />}>
+          <Route index element={<Home />} />
+          <Route path="awards" element={<AwardsPage />} />
+          <Route path="login" element={<AuthPage />} />
+          <Route path="register" element={<AuthPage register />} />
+          <Route element={<Protected />}>
+            <Route path="nominate/:awardId" element={<NominatePage />} />
+            <Route path="my-nominations" element={<MyNominations />} />
+          </Route>
+          <Route
+            path="*"
+            element={
+              <div className="not-found">
+                <span className="eyebrow">404 · PAGE NOT FOUND</span>
+                <h1>A different stage awaits.</h1>
+                <p>This page could not be found.</p>
+                <Link className="button" to="/">
+                  Back to home
+                </Link>
+              </div>
+            }
+          />
         </Route>
-        <Route
-          path="*"
-          element={
-            <div className="not-found">
-              <span className="eyebrow">404 · PAGE NOT FOUND</span>
-              <h1>A different stage awaits.</h1>
-              <p>This page could not be found.</p>
-              <Link className="button" to="/">
-                Back to home
-              </Link>
-            </div>
-          }
-        />
-      </Route>
-      <Route element={<Protected admin />}>
-        <Route path="admin" element={<AdminLayout />}>
-          <Route index element={<AdminDashboard />} />
-          <Route path="nominations" element={<AdminNominations />} />
-          <Route path="awards" element={<AdminAwards />} />
-          <Route path="users" element={<AdminUsers />} />
+        <Route element={<Protected admin />}>
+          <Route path="admin" element={<AdminLayout />}>
+            <Route index element={<AdminDashboard />} />
+            <Route path="nominations" element={<AdminNominations />} />
+            <Route path="awards" element={<AdminAwards />} />
+            <Route path="users" element={<AdminUsers />} />
+          </Route>
         </Route>
-      </Route>
-    </Routes>
+      </Routes>
+    </>
   );
 }
