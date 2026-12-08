@@ -1,7 +1,7 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
-import { connectDatabase } from '../server/db';
-import { ensureIndexes } from '../server/models';
-import { app } from '../server/app';
+import { connectDatabase } from '../server/db.js';
+import { ensureIndexes } from '../server/models.js';
+import { app } from '../server/app.js';
 
 let initPromise: Promise<void> | null = null;
 

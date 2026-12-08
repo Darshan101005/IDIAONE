@@ -8,9 +8,9 @@ import { randomUUID } from 'node:crypto';
 import { resolve } from 'node:path';
 import { existsSync } from 'node:fs';
 import { ZodError } from 'zod';
-import { config } from './config';
-import { api } from './routes';
-import { ApiError, sameOrigin, rateLimit } from './security';
+import { config } from './config.js';
+import { api } from './routes.js';
+import { ApiError, sameOrigin, rateLimit } from './security.js';
 
 export const logger = pino({
   level: config.NODE_ENV === 'test' ? 'silent' : 'info',

@@ -4,7 +4,7 @@ import bcrypt from 'bcrypt';
 import multer from 'multer';
 import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
-import { User, Award, Nomination, Audit, AuthSession } from './models';
+import { User, Award, Nomination, Audit, AuthSession } from './models.js';
 import {
   ApiError,
   authenticate,
@@ -15,7 +15,7 @@ import {
   verifyTwoFactorChallenge,
   publicUser,
   rateLimit,
-} from './security';
+} from './security.js';
 import {
   registerSchema,
   createAdminSchema,
@@ -32,7 +32,7 @@ import {
   paginationSchema,
   objectId,
   escapeRegex,
-} from './validation';
+} from './validation.js';
 import {
   buildTotpQr,
   decryptSecret,
@@ -41,9 +41,9 @@ import {
   generateTotpSecret,
   hashRecoveryCode,
   verifyTotpCode,
-} from './totp';
-import { deleteCloudinaryAsset, uploadImageBuffer } from './cloudinary';
-import { responseCache } from './cache';
+} from './totp.js';
+import { deleteCloudinaryAsset, uploadImageBuffer } from './cloudinary.js';
+import { responseCache } from './cache.js';
 
 export const api = Router();
 const ok = (res: any, data: unknown, status = 200) =>

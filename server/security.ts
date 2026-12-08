@@ -1,8 +1,8 @@
 import { createHash, randomUUID } from 'node:crypto';
 import type { Request, RequestHandler } from 'express';
 import jwt from 'jsonwebtoken';
-import { config } from './config';
-import { AuthSession, RateBucket, User } from './models';
+import { config } from './config.js';
+import { AuthSession, RateBucket, User } from './models.js';
 
 export class ApiError extends Error {
   constructor(

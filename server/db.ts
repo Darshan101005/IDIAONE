@@ -1,5 +1,5 @@
 import mongoose from 'mongoose';
-import { config } from './config';
+import { config } from './config.js';
 
 mongoose.set('strictQuery', true);
 mongoose.set('bufferCommands', false);

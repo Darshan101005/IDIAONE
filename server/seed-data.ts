@@ -1,5 +1,5 @@
 import bcrypt from 'bcrypt';
-import { User, Award } from './models';
+import { User, Award } from './models.js';
 
 export const sampleAwards = [
   {

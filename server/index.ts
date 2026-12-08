@@ -1,8 +1,8 @@
 import mongoose from 'mongoose';
-import { connectDatabase } from './db';
-import { ensureIndexes } from './models';
-import { app, logger } from './app';
-import { config } from './config';
+import { connectDatabase } from './db.js';
+import { ensureIndexes } from './models.js';
+import { app, logger } from './app.js';
+import { config } from './config.js';
 await connectDatabase();
 await ensureIndexes();
 const server = app.listen(config.PORT, '127.0.0.1', () =>
