@@ -8,27 +8,42 @@ Success: `{ "success": true, "data": { ... } }`. Failure: `{ "success": false, "
 
 ## Endpoints
 
-| Method | Endpoint                        | Access    | Behavior                                                                                         |
-| ------ | ------------------------------- | --------- | ------------------------------------------------------------------------------------------------ |
-| GET    | `/health`                       | Public    | Readiness; 503 when MongoDB is disconnected                                                      |
-| POST   | `/auth/register`                | Public    | Name, email, password; creates a user and session                                                |
-| POST   | `/auth/login`                   | Public    | Email and password; creates a session                                                            |
-| GET    | `/auth/me`                      | Signed in | Current user, role, nomination count                                                             |
-| POST   | `/auth/logout`                  | Signed in | Revokes the current JWT session and clears cookie                                                |
-| GET    | `/awards`                       | Public    | Paginated active categories; search, discipline                                                  |
-| GET    | `/awards/:id`                   | Public    | One active category                                                                              |
-| POST   | `/nominations`                  | Signed in | Atomic nomination submission, 201                                                                |
-| GET    | `/nominations/me`               | Signed in | Only the current user's nominations; status filter                                               |
-| GET    | `/admin/dashboard`              | Admin     | Registered users, total/pending/accepted/rejected nominations, active awards, recent submissions |
-| GET    | `/admin/nominations`            | Admin     | Paginated search; status, awardId, userId filters                                                |
-| GET    | `/admin/nominations/:id`        | Admin     | Full nominee information                                                                         |
-| PATCH  | `/admin/nominations/:id/status` | Admin     | Status, remarks, expected revision; audited update                                               |
-| GET    | `/admin/awards`                 | Admin     | Paginated categories, including inactive; search and active filter                               |
-| POST   | `/admin/awards`                 | Admin     | Create category                                                                                  |
-| PATCH  | `/admin/awards/:id`             | Admin     | Partial edit, including activation and eligibility                                               |
-| GET    | `/admin/users`                  | Admin     | Paginated registered users; name/email search                                                    |
-| GET    | `/admin/users/:id`              | Admin     | User details and associated nominations                                                          |
-| POST   | `/admin/admins`                 | Admin     | Create an additional administrator account (audited)                                             |
+| Method | Endpoint                        | Access    | Behavior                                                                                     |
+| ------ | ------------------------------- | --------- | -------------------------------------------------------------------------------------------- |
+| GET    | `/health`                       | Public    | Readiness; 503 when MongoDB is disconnected                                                  |
+| POST   | `/auth/register`                | Public    | Name, email, password (min 8 chars); creates a creator account and session                   |
+| POST   | `/auth/login`                   | Public    | Email and password; issues session or returns `requiresTwoFactor` + `challengeToken`         |
+| POST   | `/auth/login/2fa`               | Public    | Verifies 6-digit TOTP or recovery code against `challengeToken` and issues session           |
+| GET    | `/auth/me`                      | Signed in | Current user profile, role, avatar, 2FA status, nomination count                             |
+| POST   | `/auth/logout`                  | Signed in | Revokes the current JWT session and clears cookie                                            |
+| GET    | `/auth/sessions`                | Signed in | Lists active device sessions for the signed-in account                                       |
+| DELETE | `/auth/sessions`                | Signed in | Signs out all other active device sessions                                                   |
+| PATCH  | `/profile`                      | Signed in | Updates profile details (name, phone, state, city, creator handle, social URL, bio)          |
+| POST   | `/profile/avatar`               | Signed in | Multipart image upload (PNG/JPG/WEBP ≤ 5 MB) to Cloudinary `IDIAONE/avatars`                 |
+| DELETE | `/profile/avatar`               | Signed in | Deletes profile avatar from Cloudinary and clears profile photo                              |
+| POST   | `/profile/password`             | Signed in | Verifies current password, updates password, and revokes other sessions                      |
+| POST   | `/profile/2fa/setup`            | Signed in | Generates TOTP secret (encrypted at rest) and QR code data URL                               |
+| POST   | `/profile/2fa/verify`           | Signed in | Verifies 6-digit TOTP code, enables 2FA, and returns 8 single-use recovery codes             |
+| POST   | `/profile/2fa/disable`          | Signed in | Disables 2FA after verifying current password and valid TOTP or recovery code                |
+| GET    | `/awards`                       | Public    | Paginated active categories; search, discipline                                              |
+| GET    | `/awards/:id`                   | Public    | One active category                                                                          |
+| POST   | `/nominations/upload-photo`     | Creator   | Multipart nominee portrait upload (≤ 5 MB) to Cloudinary `IDIAONE/nominations`               |
+| POST   | `/nominations`                  | Creator   | Atomic nomination submission, 201 (creator accounts only)                                    |
+| GET    | `/nominations/me`               | Creator   | Only the current creator's nominations; status filter                                        |
+| GET    | `/admin/dashboard`              | Admin     | Creators, admins, nomination pipeline counts, active awards, recent submissions & audit feed |
+| GET    | `/admin/nominations`            | Admin     | Paginated search; status, awardId, userId filters                                            |
+| GET    | `/admin/nominations/export`     | Admin     | Downloads filtered nominations as an RFC-4180 CSV export                                     |
+| GET    | `/admin/nominations/:id`        | Admin     | Full nominee information                                                                     |
+| PATCH  | `/admin/nominations/:id/status` | Admin     | Status, remarks, expected revision; audited update                                           |
+| GET    | `/admin/awards`                 | Admin     | Paginated categories, including inactive; search and active filter                           |
+| POST   | `/admin/awards`                 | Admin     | Create category                                                                              |
+| PATCH  | `/admin/awards/:id`             | Admin     | Partial edit, including activation and eligibility                                           |
+| GET    | `/admin/users`                  | Admin     | Paginated registered creators; name/handle/email search                                      |
+| GET    | `/admin/users/:id`              | Admin     | Creator details and associated nominations                                                   |
+| GET    | `/admin/admins`                 | Admin     | Paginated list of all administrators with 2FA status and `isSelf` flag                       |
+| POST   | `/admin/admins`                 | Admin     | Create an additional administrator account (audited)                                         |
+| PATCH  | `/admin/admins/:id`             | Admin     | Edit existing administrator's name, email, or reset password (audited)                       |
+| DELETE | `/admin/admins/:id`             | Admin     | Delete another administrator account (self-deletion strictly blocked; audited)               |
 
 ## Pagination and filters
 

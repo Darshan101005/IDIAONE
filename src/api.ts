@@ -1,51 +1,60 @@
 export class RequestError extends Error {
   constructor(
-    message: string,
     public status: number,
     public code: string,
+    message: string,
     public details?: { field: string; message: string }[],
   ) {
     super(message);
   }
 }
+
 export async function api<T>(path: string, options: RequestInit = {}): Promise<T> {
-  const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), 20000);
+  const isFormData = typeof FormData !== 'undefined' && options.body instanceof FormData;
+  const response = await fetch(`/api${path}`, {
+    credentials: 'include',
+    headers: {
+      ...(options.body && !isFormData ? { 'Content-Type': 'application/json' } : {}),
+      ...(options.headers ?? {}),
+    },
+    ...options,
+  });
+  let payload: any = null;
   try {
-    const response = await fetch(`/api${path}`, {
-      ...options,
-      credentials: 'same-origin',
-      headers: { 'Content-Type': 'application/json', ...options.headers },
-      signal: options.signal ?? controller.signal,
-    });
-    const body = await response.json();
-    if (!response.ok) {
-      if (response.status === 401 && !path.startsWith('/auth/'))
-        window.dispatchEvent(new Event('session-expired'));
-      throw new RequestError(
-        body.error?.message ?? 'Request failed.',
-        response.status,
-        body.error?.code,
-        body.error?.details,
-      );
-    }
-    return body.data;
-  } catch (error) {
-    if (error instanceof RequestError) throw error;
-    if (error instanceof DOMException && error.name === 'AbortError')
-      throw new Error('The request timed out. Please try again.');
-    throw new Error('Unable to reach the server. Check your connection and retry.');
-  } finally {
-    clearTimeout(timeout);
+    payload = await response.json();
+  } catch {
+    payload = null;
   }
+  if (!response.ok || !payload?.success) {
+    const code = payload?.error?.code ?? 'REQUEST_FAILED';
+    if (response.status === 401 && path !== '/auth/me' && !path.startsWith('/auth/login')) {
+      window.dispatchEvent(new Event('session-expired'));
+    }
+    throw new RequestError(
+      response.status,
+      code,
+      payload?.error?.message ?? 'Unable to complete your request right now.',
+      payload?.error?.details,
+    );
+  }
+  return payload.data as T;
 }
-export const send = (method: string, body?: unknown) => ({
+
+export const send = (method: string, body?: unknown): RequestInit => ({
   method,
-  ...(body ? { body: JSON.stringify(body) } : {}),
+  ...(body !== undefined ? { body: JSON.stringify(body) } : {}),
 });
-export const queryString = (values: Record<string, string | number | undefined>) =>
-  new URLSearchParams(
-    Object.entries(values)
-      .filter(([, v]) => v !== undefined && v !== '')
-      .map(([k, v]) => [k, String(v)]),
-  ).toString();
+
+export async function uploadFile<T>(path: string, file: File): Promise<T> {
+  const form = new FormData();
+  form.append('file', file);
+  return api<T>(path, { method: 'POST', body: form });
+}
+
+export function queryString(params: Record<string, string | number | boolean | undefined>) {
+  const out = new URLSearchParams();
+  for (const [k, v] of Object.entries(params)) {
+    if (v !== '' && v !== undefined) out.set(k, String(v));
+  }
+  return out.toString();
+}

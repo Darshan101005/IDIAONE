@@ -9,15 +9,19 @@ import {
   ClipboardList,
   Menu,
   X,
-  ShieldCheck,
   ExternalLink,
   Sun,
   Moon,
+  Settings,
+  UserCog,
+  ShieldCheck,
+  BookmarkCheck,
 } from 'lucide-react';
 import { useAuth, useTheme } from './context';
-import { Brand, Spinner } from './components';
+import { Brand, Spinner, UserAvatar } from './components';
 import { Home, AuthPage, AwardsPage, NominatePage, MyNominations } from './customer';
-import { AdminDashboard, AdminNominations, AdminAwards, AdminUsers } from './admin';
+import { AdminDashboard, AdminNominations, AdminAwards, AdminUsers, AdminAdmins } from './admin';
+import { AccountSettings } from './settings';
 
 function ThemeToggle() {
   const { theme, toggleTheme } = useTheme();
@@ -34,7 +38,13 @@ function ThemeToggle() {
   );
 }
 
-function Protected({ admin = false }: { admin?: boolean }) {
+function Protected({
+  admin = false,
+  creatorOnly = false,
+}: {
+  admin?: boolean;
+  creatorOnly?: boolean;
+}) {
   const { user, loading } = useAuth();
   const location = useLocation();
   if (loading) return <Spinner />;
@@ -46,22 +56,107 @@ function Protected({ admin = false }: { admin?: boolean }) {
       />
     );
   if (admin && user.role !== 'admin') return <Navigate to="/my-nominations" replace />;
+  if (creatorOnly && user.role === 'admin') return <Navigate to="/admin" replace />;
   return <Outlet />;
+}
+
+function ProfilePopoverMenu({ onLogout }: { onLogout: () => void }) {
+  const { user } = useAuth();
+  const [open, setOpen] = useState(false);
+  const location = useLocation();
+  useEffect(() => setOpen(false), [location.pathname]);
+  if (!user) return null;
+
+  const isAdmin = user.role === 'admin';
+  return (
+    <div
+      className={open ? 'profile-menu open' : 'profile-menu'}
+      onMouseLeave={() => setOpen(false)}
+    >
+      <button
+        type="button"
+        className="avatar-trigger-btn"
+        aria-label="Account menu"
+        aria-expanded={open}
+        onClick={() => setOpen((v) => !v)}
+      >
+        <UserAvatar name={user.name} avatarUrl={user.avatarUrl} />
+      </button>
+      <div className="profile-popover" role="menu">
+        <div className="profile-popover-card">
+          <div className="profile-popover-head">
+            <UserAvatar name={user.name} avatarUrl={user.avatarUrl} />
+            <div className="profile-popover-meta">
+              <strong>{user.name}</strong>
+              <span className="profile-email">{user.email}</span>
+            </div>
+          </div>
+          <div className="profile-popover-tags">
+            <span className={`role-badge role-${user.role}`}>
+              {isAdmin ? 'Administrator' : 'Creator'}
+            </span>
+            {user.twoFactorEnabled ? (
+              <span className="twofa-mini-badge">
+                <ShieldCheck size={12} /> 2FA On
+              </span>
+            ) : !isAdmin ? (
+              <span className="profile-quota">{user.nominationCount} / 2 nominations</span>
+            ) : null}
+          </div>
+          <div className="profile-popover-divider" />
+          <div className="profile-popover-links">
+            {isAdmin ? (
+              <>
+                <Link to="/admin" role="menuitem" onClick={() => setOpen(false)}>
+                  <LayoutDashboard size={15} /> Admin console
+                </Link>
+                <Link to="/admin/admins" role="menuitem" onClick={() => setOpen(false)}>
+                  <UserCog size={15} /> Manage admins
+                </Link>
+                <Link to="/admin/settings" role="menuitem" onClick={() => setOpen(false)}>
+                  <Settings size={15} /> Account &amp; 2FA
+                </Link>
+              </>
+            ) : (
+              <>
+                <Link to="/my-nominations" role="menuitem" onClick={() => setOpen(false)}>
+                  <BookmarkCheck size={15} /> My nominations
+                </Link>
+                <Link to="/settings" role="menuitem" onClick={() => setOpen(false)}>
+                  <Settings size={15} /> Profile &amp; settings
+                </Link>
+              </>
+            )}
+          </div>
+          <div className="profile-popover-divider" />
+          <button
+            type="button"
+            role="menuitem"
+            className="profile-logout-btn"
+            onClick={() => {
+              setOpen(false);
+              onLogout();
+            }}
+          >
+            <LogOut size={16} />
+            Sign out
+          </button>
+        </div>
+      </div>
+    </div>
+  );
 }
 
 function PublicLayout() {
   const { user, logout } = useAuth(),
-    [open, setOpen] = useState(false),
-    [profileOpen, setProfileOpen] = useState(false);
+    [open, setOpen] = useState(false);
   const location = useLocation();
   useEffect(() => {
     setOpen(false);
-    setProfileOpen(false);
     window.scrollTo(0, 0);
   }, [location.pathname]);
 
   async function handleLogout() {
-    setProfileOpen(false);
     try {
       await logout();
       toast.success('Signed out successfully.');
@@ -83,56 +178,16 @@ function PublicLayout() {
               Home
             </NavLink>
             <NavLink to="/awards">Award categories</NavLink>
-            {user && <NavLink to="/my-nominations">My nominations</NavLink>}
+            {user && user.role !== 'admin' && (
+              <NavLink to="/my-nominations">My nominations</NavLink>
+            )}
             {user?.role === 'admin' && <NavLink to="/admin">Admin console</NavLink>}
             <a href="/#how-it-works">How it works</a>
           </nav>
           <div className="nav-actions">
             <ThemeToggle />
             {user ? (
-              <div
-                className={profileOpen ? 'profile-menu open' : 'profile-menu'}
-                onMouseLeave={() => setProfileOpen(false)}
-              >
-                <button
-                  type="button"
-                  className="avatar avatar-trigger"
-                  aria-label="Account menu"
-                  aria-expanded={profileOpen}
-                  onClick={() => setProfileOpen((v) => !v)}
-                >
-                  {user.name.slice(0, 1).toUpperCase()}
-                </button>
-                <div className="profile-popover" role="menu">
-                  <div className="profile-popover-card">
-                    <div className="profile-popover-head">
-                      <span className="avatar">{user.name.slice(0, 1).toUpperCase()}</span>
-                      <div className="profile-popover-meta">
-                        <strong>{user.name}</strong>
-                        <span className="profile-email">{user.email}</span>
-                      </div>
-                    </div>
-                    <div className="profile-popover-tags">
-                      <span className={`role-badge role-${user.role}`}>
-                        {user.role === 'admin' ? 'Administrator' : 'Creator'}
-                      </span>
-                      {user.role !== 'admin' && (
-                        <span className="profile-quota">{user.nominationCount} / 2 nominations</span>
-                      )}
-                    </div>
-                    <div className="profile-popover-divider" />
-                    <button
-                      type="button"
-                      role="menuitem"
-                      className="profile-logout-btn"
-                      onClick={handleLogout}
-                    >
-                      <LogOut size={16} />
-                      Sign out
-                    </button>
-                  </div>
-                </div>
-              </div>
+              <ProfilePopoverMenu onLogout={handleLogout} />
             ) : (
               <>
                 <Link className="nav-login" to="/login">
@@ -179,7 +234,7 @@ function PublicLayout() {
 }
 
 function AdminLayout() {
-  const { user, logout } = useAuth(),
+  const { logout } = useAuth(),
     [open, setOpen] = useState(false);
   const location = useLocation();
   useEffect(() => setOpen(false), [location.pathname]);
@@ -200,13 +255,15 @@ function AdminLayout() {
       </a>
       <aside className={`sidebar ${open ? 'open' : ''}`}>
         <Brand compact />
-        <div className="workspace-label">MANAGEMENT WORKSPACE</div>
+        <div className="workspace-label">OCAI MANAGEMENT</div>
         <nav aria-label="Admin navigation">
           {[
             { to: '/admin', label: 'Overview', icon: LayoutDashboard, end: true },
             { to: '/admin/nominations', label: 'Nominations', icon: ClipboardList },
             { to: '/admin/awards', label: 'Award categories', icon: Layers },
-            { to: '/admin/users', label: 'Registered users', icon: Users },
+            { to: '/admin/users', label: 'Registered creators', icon: Users },
+            { to: '/admin/admins', label: 'Manage admins', icon: UserCog },
+            { to: '/admin/settings', label: 'Account & 2FA', icon: Settings },
           ].map(({ to, label, icon: Icon, end }) => (
             <NavLink key={to} to={to} end={end}>
               <Icon size={18} />
@@ -215,14 +272,8 @@ function AdminLayout() {
           ))}
         </nav>
         <div className="sidebar-bottom">
-          <div className="secure-note">
-            <ShieldCheck size={19} />
-            <span>
-              Administrator workspace<small>Role-protected access</small>
-            </span>
-          </div>
           <Link to="/">
-            Visit creator portal <ExternalLink size={15} />
+            Visit home page <ExternalLink size={15} />
           </Link>
           <button className="sidebar-logout" onClick={handleLogout}>
             <LogOut size={17} /> Sign out
@@ -243,13 +294,7 @@ function AdminLayout() {
           </span>
           <div className="admin-header-right">
             <ThemeToggle />
-            <div className="admin-identity">
-              <span className="avatar">{user?.name.slice(0, 1).toUpperCase()}</span>
-              <span>
-                {user?.name}
-                <small>Administrator</small>
-              </span>
-            </div>
+            <ProfilePopoverMenu onLogout={handleLogout} />
           </div>
         </header>
         <main id="admin-main" className="admin-main">
@@ -303,9 +348,12 @@ export default function App() {
           <Route path="awards" element={<AwardsPage />} />
           <Route path="login" element={<AuthPage />} />
           <Route path="register" element={<AuthPage register />} />
-          <Route element={<Protected />}>
+          <Route element={<Protected creatorOnly />}>
             <Route path="nominate/:awardId" element={<NominatePage />} />
             <Route path="my-nominations" element={<MyNominations />} />
+          </Route>
+          <Route element={<Protected />}>
+            <Route path="settings" element={<AccountSettings />} />
           </Route>
           <Route
             path="*"
@@ -327,6 +375,8 @@ export default function App() {
             <Route path="nominations" element={<AdminNominations />} />
             <Route path="awards" element={<AdminAwards />} />
             <Route path="users" element={<AdminUsers />} />
+            <Route path="admins" element={<AdminAdmins />} />
+            <Route path="settings" element={<AccountSettings embedded />} />
           </Route>
         </Route>
       </Routes>

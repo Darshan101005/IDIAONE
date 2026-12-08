@@ -1,8 +1,9 @@
 import { createHash, randomUUID } from 'node:crypto';
-import type { RequestHandler } from 'express';
+import type { Request, RequestHandler } from 'express';
 import jwt from 'jsonwebtoken';
 import { config } from './config';
 import { AuthSession, RateBucket, User } from './models';
+
 export class ApiError extends Error {
   constructor(
     public status: number,
@@ -12,7 +13,9 @@ export class ApiError extends Error {
     super(message);
   }
 }
+
 export type Identity = { id: string; role: string; sessionId: string };
+
 declare global {
   namespace Express {
     interface Request {
@@ -21,25 +24,38 @@ declare global {
     }
   }
 }
+
 export const publicUser = (user: any) => ({
   id: String(user._id),
   name: user.name,
   email: user.email,
   role: user.role,
-  nominationCount: user.nominationCount,
+  nominationCount: user.nominationCount ?? 0,
+  avatarUrl: user.avatarUrl ?? '',
+  phone: user.phone ?? '',
+  city: user.city ?? '',
+  state: user.state ?? '',
+  creatorHandle: user.creatorHandle ?? '',
+  socialUrl: user.socialUrl ?? '',
+  bio: user.bio ?? '',
+  twoFactorEnabled: Boolean(user.twoFactorEnabled),
+  createdAt: user.createdAt,
 });
-export async function issueSession(user: any, res: any) {
+
+export async function issueSession(user: any, res: any, req?: Request) {
   const sessionId = randomUUID();
   await AuthSession.create({
     _id: sessionId,
     user: user._id,
-    expiresAt: new Date(Date.now() + 3600_000),
+    userAgent: req?.get('user-agent')?.slice(0, 240) ?? '',
+    ip: req?.ip ?? '',
+    expiresAt: new Date(Date.now() + 7 * 24 * 3600_000),
   });
   const token = jwt.sign({}, config.JWT_SECRET, {
     algorithm: 'HS256',
     subject: String(user._id),
     jwtid: sessionId,
-    expiresIn: '1h',
+    expiresIn: '7d',
     issuer: 'idiaone',
     audience: 'ocai',
   });
@@ -47,10 +63,42 @@ export async function issueSession(user: any, res: any) {
     httpOnly: true,
     secure: config.NODE_ENV === 'production',
     sameSite: 'lax',
-    maxAge: 3600_000,
+    maxAge: 7 * 24 * 3600_000,
     path: '/',
   });
 }
+
+export function issueTwoFactorChallenge(userId: string): string {
+  return jwt.sign({ purpose: '2fa' }, config.JWT_SECRET, {
+    algorithm: 'HS256',
+    subject: userId,
+    jwtid: randomUUID(),
+    expiresIn: '5m',
+    issuer: 'idiaone',
+    audience: 'ocai-2fa',
+  });
+}
+
+export function verifyTwoFactorChallenge(token: string): string {
+  try {
+    const claims = jwt.verify(token, config.JWT_SECRET, {
+      algorithms: ['HS256'],
+      issuer: 'idiaone',
+      audience: 'ocai-2fa',
+    }) as jwt.JwtPayload;
+    if (claims.purpose !== '2fa' || !claims.sub) {
+      throw new Error('Invalid challenge');
+    }
+    return claims.sub;
+  } catch {
+    throw new ApiError(
+      401,
+      'CHALLENGE_EXPIRED',
+      'Verification window expired. Please sign in again.',
+    );
+  }
+}
+
 export const authenticate: RequestHandler = async (req, _res, next) => {
   const token = req.cookies.ocai_session;
   if (!token) throw new ApiError(401, 'UNAUTHENTICATED', 'Please sign in to continue.');
@@ -78,16 +126,29 @@ export const authenticate: RequestHandler = async (req, _res, next) => {
   req.identity = { id: String(user._id), role: user.role!, sessionId: claims.jti! };
   next();
 };
+
 export const adminOnly: RequestHandler = (req, _res, next) => {
   if (req.identity?.role !== 'admin')
     throw new ApiError(403, 'FORBIDDEN', 'Administrator access is required.');
   next();
 };
+
+export const userOnly: RequestHandler = (req, _res, next) => {
+  if (req.identity?.role !== 'user')
+    throw new ApiError(
+      403,
+      'CREATOR_ONLY',
+      'Administrator accounts cannot submit award nominations. Sign in with a creator account.',
+    );
+  next();
+};
+
 export const sameOrigin: RequestHandler = (req, _res, next) => {
   if (!['GET', 'HEAD', 'OPTIONS'].includes(req.method) && req.get('origin') !== config.APP_ORIGIN)
     throw new ApiError(403, 'ORIGIN_REJECTED', 'The request origin is not allowed.');
   next();
 };
+
 export function rateLimit(scope: string, limit: number, windowMs: number): RequestHandler {
   return async (req, res, next) => {
     const now = Date.now(),

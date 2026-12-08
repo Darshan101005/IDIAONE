@@ -9,7 +9,12 @@ import {
   X,
   AlertCircle,
   Inbox,
+  ExternalLink,
+  Printer,
+  MapPin,
+  Video,
 } from 'lucide-react';
+import { ASSETS } from './assets';
 import type { Nomination } from './types';
 
 export function Brand({ compact = false }: { compact?: boolean }) {
@@ -20,7 +25,7 @@ export function Brand({ compact = false }: { compact?: boolean }) {
       aria-label="OCAI Awards 2026 home"
     >
       <img
-        src="/images/ocai-logo.png"
+        src={ASSETS['ocai-logo']}
         alt="One Creators Asia Impact Awards 2026 — Presented by IdiaOne Events"
         className="brand-logo"
         decoding="async"
@@ -29,10 +34,26 @@ export function Brand({ compact = false }: { compact?: boolean }) {
   );
 }
 
+export function UserAvatar({
+  name,
+  avatarUrl,
+  size = 'md',
+}: {
+  name?: string;
+  avatarUrl?: string;
+  size?: 'sm' | 'md' | 'lg';
+}) {
+  const cls = size === 'lg' ? 'avatar large' : size === 'sm' ? 'avatar small' : 'avatar';
+  if (avatarUrl) {
+    return <img src={avatarUrl} alt={name ?? 'Account avatar'} className={`${cls} avatar-img`} />;
+  }
+  return <span className={cls}>{(name ?? 'U').slice(0, 1).toUpperCase()}</span>;
+}
+
 export function Spinner() {
   return (
     <div className="loading" role="status">
-      <LoaderCircle className="spin" /> Loading your workspace…
+      <LoaderCircle className="spin" /> Loading…
     </div>
   );
 }
@@ -202,15 +223,63 @@ export function Modal({
   );
 }
 
-export function NominationDetails({ item }: { item: Nomination }) {
+export function NominationTimeline({ status }: { status: Nomination['status'] }) {
+  const decided = status === 'Accepted' || status === 'Rejected';
+  return (
+    <div className="nomination-timeline" aria-label="Nomination progress">
+      <div className="timeline-step done">
+        <span className="timeline-dot">
+          <Check size={12} />
+        </span>
+        <span>Submitted</span>
+      </div>
+      <div className={`timeline-line ${decided ? 'done' : 'active'}`} />
+      <div className={`timeline-step ${decided ? 'done' : 'active'}`}>
+        <span className="timeline-dot">{decided ? <Check size={12} /> : '2'}</span>
+        <span>Jury Review</span>
+      </div>
+      <div className={`timeline-line ${decided ? 'done' : ''}`} />
+      <div
+        className={`timeline-step ${
+          status === 'Accepted' ? 'done' : status === 'Rejected' ? 'rejected' : ''
+        }`}
+      >
+        <span className="timeline-dot">{decided ? <Check size={12} /> : '3'}</span>
+        <span>{decided ? status : 'Decision'}</span>
+      </div>
+    </div>
+  );
+}
+
+export function NominationDetails({
+  item,
+  allowPrint = false,
+}: {
+  item: Nomination;
+  allowPrint?: boolean;
+}) {
+  const extraLinks = item.additionalLinks
+    ? Object.entries(item.additionalLinks).filter(([, url]) => Boolean(url))
+    : [];
   return (
     <div className="nomination-details">
       <div className="detail-top">
         <span className="eyebrow">{item.awardTitle}</span>
         <Status value={item.status} />
       </div>
-      <h3>{item.nomineeName}</h3>
-      <code>{item.nominationId}</code>
+      <div className="detail-identity">
+        {item.photoUrl && (
+          <img src={item.photoUrl} alt={item.nomineeName} className="detail-nominee-photo" />
+        )}
+        <div>
+          <h3>{item.nomineeName}</h3>
+          {item.creatorHandle && (
+            <p className="detail-handle">@{item.creatorHandle.replace(/^@/, '')}</p>
+          )}
+          <code>{item.nominationId}</code>
+        </div>
+      </div>
+      <NominationTimeline status={item.status} />
       <dl>
         <div>
           <dt>Nominated for</dt>
@@ -218,29 +287,82 @@ export function NominationDetails({ item }: { item: Nomination }) {
         </div>
         <div>
           <dt>Age group</dt>
-          <dd>{item.ageGroup}</dd>
+          <dd>{item.ageGroup} years</dd>
         </div>
+        {item.gender && (
+          <div>
+            <dt>Gender</dt>
+            <dd>{item.gender}</dd>
+          </div>
+        )}
         <div>
           <dt>Email address</dt>
           <dd>{item.email}</dd>
         </div>
         <div>
           <dt>Mobile number</dt>
-          <dd>{item.mobile}</dd>
+          <dd>
+            {item.mobile}
+            {item.whatsappAvailable ? ' · WhatsApp' : ''}
+          </dd>
         </div>
+        {item.alternateMobile && (
+          <div>
+            <dt>Alternate mobile</dt>
+            <dd>{item.alternateMobile}</dd>
+          </div>
+        )}
+        {(item.city || item.state) && (
+          <div>
+            <dt>Location</dt>
+            <dd>
+              <MapPin size={13} style={{ display: 'inline', marginRight: 4 }} />
+              {[item.city, item.state].filter(Boolean).join(', ')}
+            </dd>
+          </div>
+        )}
         <div>
           <dt>Submitted</dt>
           <dd>{formatDate(item.createdAt)}</dd>
         </div>
         <div>
-          <dt>Social profile</dt>
+          <dt>{item.primaryPlatform || 'Primary social profile'}</dt>
           <dd>
             <a href={item.socialUrl} target="_blank" rel="noopener noreferrer">
-              View public profile
+              View public profile <ExternalLink size={12} style={{ display: 'inline' }} />
             </a>
           </dd>
         </div>
+        {item.introVideoUrl && (
+          <div>
+            <dt>Intro / showcase video</dt>
+            <dd>
+              <a href={item.introVideoUrl} target="_blank" rel="noopener noreferrer">
+                <Video size={13} style={{ display: 'inline', marginRight: 4 }} />
+                Watch video
+              </a>
+            </dd>
+          </div>
+        )}
       </dl>
+      {extraLinks.length > 0 && (
+        <div className="detail-extra-links">
+          <h4>Additional profiles</h4>
+          <div className="link-chips">
+            {extraLinks.map(([label, url]) => (
+              <a
+                key={label}
+                href={url}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="link-chip"
+              >
+                {label} <ExternalLink size={12} />
+              </a>
+            ))}
+          </div>
+        </div>
+      )}
       <h4>Creator introduction</h4>
       <p className="preserve">{item.bio}</p>
       {item.guardian && (
@@ -259,8 +381,15 @@ export function NominationDetails({ item }: { item: Nomination }) {
       )}
       {item.remarks && (
         <div className="remarks">
-          <h4>Review remarks</h4>
+          <h4>Jury review remarks</h4>
           <p className="preserve">{item.remarks}</p>
+        </div>
+      )}
+      {allowPrint && (
+        <div className="detail-print-bar">
+          <button type="button" className="button secondary small" onClick={() => window.print()}>
+            <Printer size={15} /> Print nomination pass
+          </button>
         </div>
       )}
     </div>

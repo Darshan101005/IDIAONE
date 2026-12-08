@@ -1,9 +1,10 @@
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import toast from 'react-hot-toast';
 import {
   ArrowUpRight,
   BookmarkCheck,
+  Camera,
   Check,
   ShieldCheck,
   ChevronRight,
@@ -17,15 +18,20 @@ import {
   LockKeyhole,
   Info,
   Sparkles,
+  Trash2,
+  Printer,
+  KeyRound,
 } from 'lucide-react';
+import { ASSETS } from './assets';
 import { useAuth } from './context';
-import { api, queryString, send, RequestError } from './api';
+import { api, queryString, send, uploadFile, RequestError } from './api';
 import { useDebounce, useResource } from './hooks';
 import {
   Empty,
   ErrorBox,
   Modal,
   NominationDetails,
+  NominationTimeline,
   PageHeading,
   Pagination,
   SearchBox,
@@ -39,19 +45,19 @@ const campaignSlides = [
   {
     id: 'ocai-2026',
     label: '01 · OCAI Awards 2026',
-    image: '/images/campaign-02.webp',
+    image: ASSETS['campaign-02'],
     alt: 'OCAI Awards 2026 — A Universal Stage for Creators & Influencers',
   },
   {
     id: 'who-can-nominate',
     label: '02 · Who Can Nominate',
-    image: '/images/campaign-03.webp',
+    image: ASSETS['campaign-03'],
     alt: 'Who Can Nominate — Creators, Influencers, Storytellers, Digital Talents',
   },
   {
     id: 'creaviral',
     label: '03 · CreaViral Contest',
-    image: '/images/campaign-04.webp',
+    image: ASSETS['campaign-04'],
     alt: 'Create. Post. Go Viral. Win Big — CreaViral Contest at OCAI Awards',
   },
 ];
@@ -59,22 +65,22 @@ const campaignSlides = [
 const honorPosters = [
   {
     title: 'Creativity',
-    image: '/images/honor-01.webp',
+    image: ASSETS['honor-01'],
     alt: 'Creativity — Originality of voice, visuals and concept',
   },
   {
     title: 'Influence',
-    image: '/images/honor-02.webp',
+    image: ASSETS['honor-02'],
     alt: 'Influence — Reach, recall and audience movement',
   },
   {
     title: 'Originality',
-    image: '/images/honor-03.webp',
+    image: ASSETS['honor-03'],
     alt: 'Originality — Unique perspective and authentic storytelling',
   },
   {
     title: 'Community Impact',
-    image: '/images/honor-06.webp',
+    image: ASSETS['honor-06'],
     alt: 'Community Impact — Positive change driven by your content',
   },
 ];
@@ -87,8 +93,55 @@ const disciplineCodes: Record<string, string> = {
   Junior: 'JNR',
 };
 
+const INDIAN_STATES = [
+  'Andhra Pradesh',
+  'Arunachal Pradesh',
+  'Assam',
+  'Bihar',
+  'Chhattisgarh',
+  'Delhi',
+  'Goa',
+  'Gujarat',
+  'Haryana',
+  'Himachal Pradesh',
+  'Jammu & Kashmir',
+  'Jharkhand',
+  'Karnataka',
+  'Kerala',
+  'Madhya Pradesh',
+  'Maharashtra',
+  'Manipur',
+  'Meghalaya',
+  'Mizoram',
+  'Nagaland',
+  'Odisha',
+  'Puducherry',
+  'Punjab',
+  'Rajasthan',
+  'Sikkim',
+  'Tamil Nadu',
+  'Telangana',
+  'Tripura',
+  'Uttar Pradesh',
+  'Uttarakhand',
+  'West Bengal',
+  'Other / International',
+];
+
+const PLATFORMS = [
+  'Instagram',
+  'YouTube',
+  'X (Twitter)',
+  'LinkedIn',
+  'Facebook',
+  'Blog / Website',
+  'Other',
+];
+
 export function AwardCard({ award }: { award: Award }) {
+  const { user } = useAuth();
   const code = disciplineCodes[award.discipline] ?? 'OCA';
+  const isAdmin = user?.role === 'admin';
   return (
     <article className={`award-card category-${award.discipline.toLowerCase()}`}>
       <div className="award-card-accent" aria-hidden="true" />
@@ -110,14 +163,21 @@ export function AwardCard({ award }: { award: Award }) {
         <summary>Eligibility criteria</summary>
         <p>{award.eligibility}</p>
       </details>
-      <Link to={`/nominate/${award._id}`} className="card-cta">
-        Nominate now <ArrowUpRight size={16} />
-      </Link>
+      {isAdmin ? (
+        <Link to="/admin/awards" className="card-cta">
+          Manage category <ArrowUpRight size={16} />
+        </Link>
+      ) : (
+        <Link to={`/nominate/${award._id}`} className="card-cta">
+          Nominate now <ArrowUpRight size={16} />
+        </Link>
+      )}
     </article>
   );
 }
 
 export function Home() {
+  const { user } = useAuth();
   const { data, error, loading, reload } = useResource<PageData<Award>>('/awards?limit=3');
   const [activeSlide, setActiveSlide] = useState(0);
 
@@ -147,8 +207,9 @@ export function Home() {
             across Asia. Present your body of work to the OCAI 2026 Jury.
           </p>
           <div className="hero-actions">
-            <Link className="button" to="/awards">
-              Find your award <ArrowUpRight size={18} />
+            <Link className="button" to={user?.role === 'admin' ? '/admin' : '/awards'}>
+              {user?.role === 'admin' ? 'Open admin console' : 'Find your award'}{' '}
+              <ArrowUpRight size={18} />
             </Link>
             <a className="button secondary" href="#how-it-works">
               How it works
@@ -173,19 +234,21 @@ export function Home() {
         <div className="hero-stage">
           <figure className="hero-main-poster">
             <img
-              src="/images/nominate-poster.webp"
+              src={ASSETS['nominate-poster']}
               alt="Official One Creators Asia Impact Awards 2026 Golden Trophy on Stage"
               decoding="async"
             />
             <figcaption className="hero-glass-caption">
               <span className="caption-kicker">OFFICIAL RECOGNITION</span>
               <strong>The OCAI 2026 Golden Trophy</strong>
-              <span>Honouring original voices across Digital, Lifestyle, Arts, Impact &amp; Youth.</span>
+              <span>
+                Honouring original voices across Digital, Lifestyle, Arts, Impact &amp; Youth.
+              </span>
             </figcaption>
           </figure>
           <figure className="hero-inset-poster">
             <img
-              src="/images/about-02.webp"
+              src={ASSETS['about-02']}
               alt="OCAI Awards honourees celebrating on stage with trophies"
               decoding="async"
             />
@@ -193,7 +256,10 @@ export function Home() {
         </div>
       </section>
 
-      <section className="campaign-showcase section" aria-label="Official OCAI 2026 campaign posters">
+      <section
+        className="campaign-showcase section"
+        aria-label="Official OCAI 2026 campaign posters"
+      >
         <div className="campaign-header">
           <div>
             <span className="eyebrow">OFFICIAL CAMPAIGN · 2026 EDITION</span>
@@ -252,7 +318,10 @@ export function Home() {
             <h2>
               Four pillars of <em>creator excellence.</em>
             </h2>
-            <p>Every nomination is evaluated on voice, authenticity, reach, and lasting community value.</p>
+            <p>
+              Every nomination is evaluated on voice, authenticity, reach, and lasting community
+              value.
+            </p>
           </div>
           <Link className="button secondary" to="/awards">
             View open categories
@@ -298,14 +367,14 @@ export function Home() {
           <div className="how-editorial-media">
             <figure className="how-poster-primary">
               <img
-                src="/images/stage-02.webp"
+                src={ASSETS['stage-02']}
                 alt="OCAI Awards Stage — Honouring excellence across categories"
                 decoding="async"
               />
             </figure>
             <figure className="how-poster-secondary">
               <img
-                src="/images/about-01.webp"
+                src={ASSETS['about-01']}
                 alt="Creators and industry leaders networking at the OCAI gala"
                 decoding="async"
               />
@@ -319,25 +388,25 @@ export function Home() {
               <em>Simple beginning.</em>
             </h2>
             <p className="how-lead">
-              A seamless three-step process to nominate yourself or a creator whose work deserves the
-              Asia stage.
+              A seamless process to nominate yourself or a creator whose work deserves the Asia
+              stage.
             </p>
             <div className="steps-editorial">
               {[
                 {
                   num: '01',
                   title: 'Create your creator profile',
-                  copy: 'Register in seconds and explore categories tailored to Digital, Lifestyle, Arts, Impact, and Young Creators.',
+                  copy: 'Register in seconds, add your avatar and links, and explore categories across Digital, Lifestyle, Arts, Impact, and Youth.',
                 },
                 {
                   num: '02',
                   title: 'Submit up to two categories',
-                  copy: 'Share your portfolio, story, and impact details. Youth nominees aged 8–17 include verified guardian consent.',
+                  copy: 'Upload your nominee portrait, share your social reach, and tell your story. Ages 8–17 include verified guardian consent.',
                 },
                 {
                   num: '03',
                   title: 'Track jury evaluation live',
-                  copy: 'Receive a unique OCAI nomination reference ID and follow every review decision and remark in your workspace.',
+                  copy: 'Receive an official printable OCAI nomination pass and follow every jury decision and remark in real time.',
                 },
               ].map((step) => (
                 <article key={step.num} className="step-row">
@@ -354,12 +423,7 @@ export function Home() {
       </section>
 
       <section className="join-banner">
-        <img
-          src="/images/about-02.webp"
-          alt=""
-          aria-hidden="true"
-          className="join-banner-bg"
-        />
+        <img src={ASSETS['about-02']} alt="" aria-hidden="true" className="join-banner-bg" />
         <div className="join-banner-content">
           <span className="eyebrow">NOMINATIONS OPEN · 2026</span>
           <h2>
@@ -368,8 +432,9 @@ export function Home() {
             <em>We help it shine.</em>
           </h2>
         </div>
-        <Link to="/register" className="button light">
-          Start your nomination <ArrowUpRight size={18} />
+        <Link to={user?.role === 'admin' ? '/admin' : '/register'} className="button light">
+          {user?.role === 'admin' ? 'Go to admin console' : 'Start your nomination'}{' '}
+          <ArrowUpRight size={18} />
         </Link>
       </section>
     </>
@@ -381,18 +446,41 @@ export function AuthPage({ register = false }: { register?: boolean }) {
     navigate = useNavigate(),
     [params] = useSearchParams(),
     [busy, setBusy] = useState(false),
-    [show, setShow] = useState(false);
+    [show, setShow] = useState(false),
+    [twoFaChallenge, setTwoFaChallenge] = useState<{ token: string; email: string } | null>(null),
+    [twoFaCode, setTwoFaCode] = useState('');
+
   const next = params.get('next');
-  const safeNext = next?.startsWith('/') && !next.startsWith('//') ? next : '/my-nominations';
+  const safeNext = next?.startsWith('/') && !next.startsWith('//') ? next : null;
+
   useEffect(() => {
-    if (user) navigate(user.role === 'admin' && !next ? '/admin' : safeNext, { replace: true });
-  }, [user, navigate, next, safeNext]);
+    setTwoFaChallenge(null);
+    setTwoFaCode('');
+  }, [register]);
+
+  useEffect(() => {
+    if (!user) return;
+    if (user.role === 'admin') {
+      const target = safeNext && safeNext.startsWith('/admin') ? safeNext : '/admin';
+      navigate(target, { replace: true });
+    } else {
+      navigate(safeNext && !safeNext.startsWith('/admin') ? safeNext : '/my-nominations', {
+        replace: true,
+      });
+    }
+  }, [user, navigate, safeNext]);
+
   async function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     setBusy(true);
     const form = new FormData(e.currentTarget);
     try {
-      const data = await api<{ user: User }>(
+      const data = await api<{
+        user?: User;
+        requiresTwoFactor?: boolean;
+        challengeToken?: string;
+        email?: string;
+      }>(
         `/auth/${register ? 'register' : 'login'}`,
         send('POST', {
           ...(register ? { name: form.get('name') } : {}),
@@ -400,12 +488,19 @@ export function AuthPage({ register = false }: { register?: boolean }) {
           password: form.get('password'),
         }),
       );
-      toast.success(
-        register
-          ? `Account created! Welcome, ${data.user.name}.`
-          : `Welcome back, ${data.user.name}.`,
-      );
-      setUser(data.user);
+      if (data.requiresTwoFactor && data.challengeToken) {
+        setTwoFaChallenge({ token: data.challengeToken, email: data.email ?? '' });
+        toast.success('Enter the 6-digit code from your authenticator app.');
+        return;
+      }
+      if (data.user) {
+        toast.success(
+          register
+            ? `Account created! Welcome, ${data.user.name}.`
+            : `Welcome back, ${data.user.name}.`,
+        );
+        setUser(data.user);
+      }
     } catch (e) {
       const msg =
         e instanceof RequestError && e.details
@@ -416,11 +511,34 @@ export function AuthPage({ register = false }: { register?: boolean }) {
       setBusy(false);
     }
   }
+
+  async function submitTwoFactor(e: FormEvent) {
+    e.preventDefault();
+    if (!twoFaChallenge) return;
+    setBusy(true);
+    try {
+      const data = await api<{ user: User; usedRecoveryCode?: boolean }>(
+        '/auth/login/2fa',
+        send('POST', { challengeToken: twoFaChallenge.token, code: twoFaCode }),
+      );
+      toast.success(
+        data.usedRecoveryCode
+          ? `Signed in using a recovery code. Welcome, ${data.user.name}.`
+          : `Verified! Welcome back, ${data.user.name}.`,
+      );
+      setUser(data.user);
+    } catch (e) {
+      toast.error((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
   return (
     <section className="auth-layout">
       <div className="auth-story">
         <img
-          src="/images/nominate-poster.webp"
+          src={ASSETS['nominate-poster']}
           alt="OCAI Awards 2026 Golden Trophy on stage"
           className="auth-story-bg"
         />
@@ -442,76 +560,120 @@ export function AuthPage({ register = false }: { register?: boolean }) {
         </div>
       </div>
       <div className="auth-form-wrap">
-        <span className="eyebrow">{register ? 'CREATOR REGISTRATION' : 'CREATOR SIGN IN'}</span>
-        <h2>{register ? 'Your journey starts here.' : 'Good to see you again.'}</h2>
-        <p>
-          {register
-            ? 'Create your account to submit and track your 2026 OCAI nominations.'
-            : 'Sign in to access your nominations and jury updates.'}
-        </p>
-        <form onSubmit={submit} className="form-stack">
-          {register && (
-            <label>
-              Full name
-              <input
-                name="name"
-                autoComplete="name"
-                required
-                minLength={2}
-                maxLength={80}
-                placeholder="Your full name"
-              />
-            </label>
-          )}
-          <label>
-            Email address
-            <input
-              name="email"
-              type="email"
-              autoComplete="email"
-              required
-              maxLength={254}
-              placeholder="you@example.com"
-            />
-          </label>
-          <label>
-            Password
-            <div className="password-input">
-              <input
-                aria-label="Password"
-                name="password"
-                type={show ? 'text' : 'password'}
-                autoComplete={register ? 'new-password' : 'current-password'}
-                minLength={register ? 8 : 1}
-                maxLength={72}
-                required
-                placeholder={register ? 'At least 8 characters' : 'Enter your password'}
-              />
+        {twoFaChallenge ? (
+          <>
+            <span className="eyebrow">TWO-FACTOR VERIFICATION</span>
+            <h2>Verify your identity.</h2>
+            <p>
+              Enter the 6-digit code from your authenticator app for{' '}
+              <strong>{twoFaChallenge.email}</strong>, or use a recovery backup code.
+            </p>
+            <form onSubmit={submitTwoFactor} className="form-stack">
+              <label>
+                Authenticator or recovery code
+                <input
+                  autoFocus
+                  required
+                  minLength={6}
+                  maxLength={16}
+                  className="otp-input"
+                  placeholder="000000"
+                  value={twoFaCode}
+                  onChange={(e) => setTwoFaCode(e.target.value)}
+                />
+                <small>6-digit TOTP code or 8-character backup code (XXXX-XXXX).</small>
+              </label>
+              <button className="button full" disabled={busy}>
+                <KeyRound size={16} /> {busy ? 'Verifying…' : 'Verify & sign in'}
+              </button>
+            </form>
+            <p className="auth-switch">
               <button
                 type="button"
-                aria-label={show ? 'Hide password' : 'Show password'}
-                onClick={() => setShow(!show)}
+                className="text-button"
+                onClick={() => {
+                  setTwoFaChallenge(null);
+                  setTwoFaCode('');
+                }}
               >
-                {show ? <EyeOff size={18} /> : <Eye size={18} />}
+                <ChevronLeft size={15} /> Back to sign in
               </button>
+            </p>
+          </>
+        ) : (
+          <>
+            <span className="eyebrow">{register ? 'CREATOR REGISTRATION' : 'ACCOUNT SIGN IN'}</span>
+            <h2>{register ? 'Your journey starts here.' : 'Good to see you again.'}</h2>
+            <p>
+              {register
+                ? 'Create your account to submit and track your 2026 OCAI nominations.'
+                : 'Sign in with your email and password to continue.'}
+            </p>
+            <form onSubmit={submit} className="form-stack">
+              {register && (
+                <label>
+                  Full name
+                  <input
+                    name="name"
+                    autoComplete="name"
+                    required
+                    minLength={2}
+                    maxLength={80}
+                    placeholder="Your full name"
+                  />
+                </label>
+              )}
+              <label>
+                Email address
+                <input
+                  name="email"
+                  type="email"
+                  autoComplete="email"
+                  required
+                  maxLength={254}
+                  placeholder="you@example.com"
+                />
+              </label>
+              <label>
+                Password
+                <div className="password-input">
+                  <input
+                    aria-label="Password"
+                    name="password"
+                    type={show ? 'text' : 'password'}
+                    autoComplete={register ? 'new-password' : 'current-password'}
+                    minLength={register ? 8 : 1}
+                    maxLength={72}
+                    required
+                    placeholder={register ? 'At least 8 characters' : 'Enter your password'}
+                  />
+                  <button
+                    type="button"
+                    aria-label={show ? 'Hide password' : 'Show password'}
+                    onClick={() => setShow(!show)}
+                  >
+                    {show ? <EyeOff size={18} /> : <Eye size={18} />}
+                  </button>
+                </div>
+                {register && <small>Minimum 8 characters.</small>}
+              </label>
+              <button className="button full" disabled={busy}>
+                {busy ? 'Please wait…' : register ? 'Create my account' : 'Sign in'}
+              </button>
+            </form>
+            <p className="auth-switch">
+              {register ? 'Already part of the community?' : 'New to OCAI?'}{' '}
+              <Link
+                to={`${register ? '/login' : '/register'}${safeNext ? `?next=${encodeURIComponent(safeNext)}` : ''}`}
+              >
+                {register ? 'Sign in' : 'Create an account'}
+              </Link>
+            </p>
+            <div className="privacy-note">
+              <LockKeyhole size={15} /> Secured with encrypted sessions and optional 2FA.
             </div>
-            {register && <small>Minimum 8 characters.</small>}
-          </label>
-          <button className="button full" disabled={busy}>
-            {busy ? 'Please wait…' : register ? 'Create my account' : 'Sign in'}
-          </button>
-        </form>
-        <p className="auth-switch">
-          {register ? 'Already part of the community?' : 'New to OCAI?'}{' '}
-          <Link
-            to={`${register ? '/login' : '/register'}${next ? `?next=${encodeURIComponent(safeNext)}` : ''}`}
-          >
-            {register ? 'Sign in' : 'Create an account'}
-          </Link>
-        </p>
-        <div className="privacy-note">
-          <LockKeyhole size={15} /> Protected with an encrypted, private session.
-        </div>
+          </>
+        )}
       </div>
     </section>
   );
@@ -529,7 +691,7 @@ export function AwardsPage() {
     <div className="page-container">
       <div className="catalog-poster-banner">
         <img
-          src="/images/campaign-03.webp"
+          src={ASSETS['campaign-03']}
           alt="Who Can Nominate — OCAI Awards 2026"
           decoding="async"
         />
@@ -567,7 +729,8 @@ export function AwardsPage() {
       <div className="catalog-note">
         <Sparkles size={17} />
         <span>
-          Two categories. One incredible journey. You can submit one nomination per distinct category.
+          Two categories. One incredible journey. You can submit one nomination per distinct
+          category.
         </span>
       </div>
       {loading ? (
@@ -595,10 +758,24 @@ export function AwardsPage() {
 type NomineeForm = {
   nominateFor: string;
   nomineeName: string;
+  creatorHandle: string;
+  gender: string;
   ageGroup: string;
   email: string;
   mobile: string;
+  whatsappAvailable: boolean;
+  alternateMobile: string;
+  state: string;
+  city: string;
+  primaryPlatform: string;
   socialUrl: string;
+  instagram: string;
+  youtube: string;
+  linkedin: string;
+  portfolio: string;
+  photoUrl: string;
+  photoPublicId: string;
+  introVideoUrl: string;
   bio: string;
   guardianName: string;
   guardianRelationship: string;
@@ -611,60 +788,116 @@ export function NominatePage() {
   const { awardId } = useParams(),
     { user, refresh } = useAuth();
   const { data, error, loading, reload } = useResource<{ award: Award }>(`/awards/${awardId}`);
+  const photoRef = useRef<HTMLInputElement>(null);
   const [step, setStep] = useState(1),
+    [uploadingPhoto, setUploadingPhoto] = useState(false),
     [form, setForm] = useState<NomineeForm>({
       nominateFor: 'self',
       nomineeName: user?.name ?? '',
+      creatorHandle: user?.creatorHandle ?? '',
+      gender: '',
       ageGroup: '18-25',
       email: user?.email ?? '',
-      mobile: '',
-      socialUrl: '',
-      bio: '',
+      mobile: user?.phone ?? '',
+      whatsappAvailable: true,
+      alternateMobile: '',
+      state: user?.state ?? '',
+      city: user?.city ?? '',
+      primaryPlatform: 'Instagram',
+      socialUrl: user?.socialUrl ?? '',
+      instagram: '',
+      youtube: '',
+      linkedin: '',
+      portfolio: '',
+      photoUrl: user?.avatarUrl ?? '',
+      photoPublicId: '',
+      introVideoUrl: '',
+      bio: user?.bio ?? '',
       guardianName: '',
       guardianRelationship: 'Parent',
       guardianEmail: '',
       guardianMobile: '',
       guardianConsent: false,
     }),
-    [submitError, setSubmitError] = useState(''),
     [busy, setBusy] = useState(false),
     [created, setCreated] = useState<Nomination | null>(null);
+
   function update<K extends keyof NomineeForm>(key: K, value: NomineeForm[K]) {
     setForm((v) => ({ ...v, [key]: value }));
   }
+
   useEffect(() => {
     if (data?.award.ageGroups.length === 1) update('ageGroup', data.award.ageGroups[0]);
   }, [data]);
+
+  async function handlePhotoUpload(e: ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    if (file.size > 5 * 1024 * 1024) {
+      toast.error('Please upload an image under 5 MB.');
+      return;
+    }
+    setUploadingPhoto(true);
+    try {
+      const res = await uploadFile<{ url: string; publicId: string }>(
+        '/nominations/upload-photo',
+        file,
+      );
+      setForm((v) => ({ ...v, photoUrl: res.url, photoPublicId: res.publicId }));
+      toast.success('Nominee photo uploaded.');
+    } catch (err) {
+      toast.error((err as Error).message);
+    } finally {
+      setUploadingPhoto(false);
+      if (photoRef.current) photoRef.current.value = '';
+    }
+  }
+
   async function submit(e: FormEvent) {
     e.preventDefault();
-    if (step < 3) {
+    if (step < 4) {
       setStep(step + 1);
+      window.scrollTo({ top: 0, behavior: 'smooth' });
       return;
     }
     setBusy(true);
-    setSubmitError('');
-    const {
-      guardianName,
-      guardianRelationship,
-      guardianEmail,
-      guardianMobile,
-      guardianConsent,
-      ...values
-    } = form;
+    const additionalLinks = {
+      ...(form.instagram ? { instagram: form.instagram } : {}),
+      ...(form.youtube ? { youtube: form.youtube } : {}),
+      ...(form.linkedin ? { linkedin: form.linkedin } : {}),
+      ...(form.portfolio ? { portfolio: form.portfolio } : {}),
+    };
     try {
       const result = await api<{ nomination: Nomination }>(
         '/nominations',
         send('POST', {
-          ...values,
           awardId,
+          nominateFor: form.nominateFor,
+          nomineeName: form.nomineeName,
+          creatorHandle: form.creatorHandle,
+          gender: form.gender,
+          ageGroup: form.ageGroup,
+          email: form.email,
+          mobile: form.mobile,
+          whatsappAvailable: form.whatsappAvailable,
+          alternateMobile: form.alternateMobile,
+          state: form.state,
+          city: form.city,
+          primaryPlatform: form.primaryPlatform,
+          socialUrl: form.socialUrl,
+          ...(Object.keys(additionalLinks).length ? { additionalLinks } : {}),
+          photoUrl: form.photoUrl,
+          photoPublicId: form.photoPublicId,
+          introVideoUrl: form.introVideoUrl,
+          bio: form.bio,
           ...(form.ageGroup === '8-17'
             ? {
                 guardian: {
-                  name: guardianName,
-                  relationship: guardianRelationship,
-                  email: guardianEmail,
-                  mobile: guardianMobile,
-                  consent: guardianConsent,
+                  name: form.guardianName,
+                  relationship: form.guardianRelationship,
+                  email: form.guardianEmail,
+                  mobile: form.guardianMobile,
+                  consent: form.guardianConsent,
                 },
               }
             : {}),
@@ -678,12 +911,12 @@ export function NominatePage() {
         e instanceof RequestError && e.details
           ? e.details.map((d) => `${d.field}: ${d.message}`).join(' ')
           : (e as Error).message;
-      setSubmitError(msg);
       toast.error(msg);
     } finally {
       setBusy(false);
     }
   }
+
   if (loading) return <Spinner />;
   if (error)
     return (
@@ -692,53 +925,64 @@ export function NominatePage() {
       </div>
     );
   if (!data) return null;
+
   if (created)
     return (
       <div className="success-page">
         <span className="success-mark">
           <CheckCircle2 size={44} />
         </span>
-        <span className="eyebrow">YOUR STORY IS ON ITS WAY</span>
+        <span className="eyebrow">OFFICIAL NOMINATION CONFIRMED</span>
         <h1>
           One step closer
           <br />
           <em>to your moment.</em>
         </h1>
         <p>
-          Your nomination for <strong>{created.awardTitle}</strong> has been submitted and is
-          pending jury review.
+          Your nomination for <strong>{created.awardTitle}</strong> has been received and queued for
+          jury evaluation.
         </p>
         <div className="receipt">
+          {created.photoUrl && (
+            <img src={created.photoUrl} alt={created.nomineeName} className="receipt-photo" />
+          )}
           <small>YOUR NOMINATION REFERENCE</small>
           <code>{created.nominationId}</code>
+          <p className="receipt-meta">
+            {created.nomineeName} · {created.awardTitle}
+          </p>
           <Status value="Pending" />
         </div>
-        <Link className="button" to="/my-nominations">
-          View my nominations
-        </Link>
+        <div className="success-actions">
+          <Link className="button" to="/my-nominations">
+            View my nominations
+          </Link>
+          <button type="button" className="button secondary" onClick={() => window.print()}>
+            <Printer size={16} /> Print official pass
+          </button>
+        </div>
       </div>
     );
+
   const award = data.award;
+  const steps = ['Basic info', 'Reach & media', 'Creator story', 'Confirm'];
+
   return (
     <div className="page-container nomination-page">
       <Link to="/awards" className="back-link">
         <ChevronLeft size={16} /> All award categories
       </Link>
       <PageHeading
-        eyebrow="YOUR IMPACT, IN YOUR WORDS"
+        eyebrow="NOMINATE FOR OCAI 2026"
         title="Tell us your story."
-        description="A few details to help the OCAI jury get to know the creator behind the work."
+        description="Complete the guided nomination form — we celebrate creators who move audiences."
       />
       <div className="nomination-layout">
         <aside className="nomination-summary">
           <div className="summary-poster">
-            <img
-              src="/images/nominate-poster.webp"
-              alt="OCAI Awards 2026 Trophy"
-              decoding="async"
-            />
+            <img src={ASSETS['nominate-poster']} alt="OCAI Awards 2026 Trophy" decoding="async" />
           </div>
-          <span className="eyebrow">YOUR SELECTED CATEGORY</span>
+          <span className="eyebrow">SELECTED CATEGORY</span>
           <h2>{award.title}</h2>
           <p>{award.description}</p>
           <div className="summary-divider" />
@@ -754,29 +998,25 @@ export function NominatePage() {
             <small>One submission per distinct category.</small>
           </div>
         </aside>
+
         <div className="nomination-form-card">
-          <div className="stepper">
-            {['Nominee details', 'Creator story', 'Review & submit'].map((s, i) => (
+          <div className="stepper stepper-4">
+            {steps.map((s, i) => (
               <div key={s} className={step >= i + 1 ? 'current' : ''}>
-                <span>{step > i + 1 ? <Check size={16} /> : i + 1}</span>
+                <span>{step > i + 1 ? <Check size={15} /> : i + 1}</span>
                 <strong>{s}</strong>
               </div>
             ))}
           </div>
-          {submitError && <ErrorBox message={submitError} />}
+
           <form onSubmit={submit}>
             <fieldset disabled={busy}>
-              <legend className="sr-only">
-                {step === 1
-                  ? 'Nominee details'
-                  : step === 2
-                    ? 'Creator story'
-                    : 'Review and submit'}
-              </legend>
-              {step === 1 ? (
+              <legend className="sr-only">{steps[step - 1]}</legend>
+
+              {step === 1 && (
                 <>
                   <h2>Who are we celebrating?</h2>
-                  <p className="muted">Nominate yourself or someone whose work inspires you.</p>
+                  <p className="muted">Nominate yourself or a creator whose impact inspires you.</p>
                   <div className="nominee-toggle">
                     <button
                       type="button"
@@ -787,7 +1027,12 @@ export function NominatePage() {
                           ...v,
                           nominateFor: 'self',
                           nomineeName: user?.name ?? '',
+                          creatorHandle: user?.creatorHandle ?? '',
                           email: user?.email ?? '',
+                          mobile: user?.phone ?? v.mobile,
+                          state: user?.state ?? v.state,
+                          city: user?.city ?? v.city,
+                          photoUrl: user?.avatarUrl ?? v.photoUrl,
                         }))
                       }
                     >
@@ -802,27 +1047,53 @@ export function NominatePage() {
                           ...v,
                           nominateFor: 'someone',
                           nomineeName: '',
+                          creatorHandle: '',
                           email: '',
+                          photoUrl: '',
+                          photoPublicId: '',
                         }))
                       }
                     >
                       Someone else
                     </button>
                   </div>
+
                   <div className="form-grid">
                     <label>
-                      Nominee full name
+                      Nominee full name *
                       <input
                         required
                         minLength={2}
                         maxLength={100}
                         value={form.nomineeName}
                         onChange={(e) => update('nomineeName', e.target.value)}
-                        placeholder="Full name"
+                        placeholder="Full legal or stage name"
                       />
                     </label>
                     <label>
-                      Age group
+                      Creator / profile handle
+                      <input
+                        maxLength={80}
+                        value={form.creatorHandle}
+                        onChange={(e) => update('creatorHandle', e.target.value)}
+                        placeholder="@creatorhandle"
+                      />
+                    </label>
+                    <label>
+                      Gender
+                      <select
+                        value={form.gender}
+                        onChange={(e) => update('gender', e.target.value)}
+                      >
+                        <option value="">Select an option</option>
+                        <option>Male</option>
+                        <option>Female</option>
+                        <option>Other</option>
+                        <option>Prefer not to say</option>
+                      </select>
+                    </label>
+                    <label>
+                      Age group *
                       <select
                         value={form.ageGroup}
                         onChange={(e) => update('ageGroup', e.target.value)}
@@ -835,7 +1106,7 @@ export function NominatePage() {
                       </select>
                     </label>
                     <label>
-                      Email address
+                      Email address *
                       <input
                         type="email"
                         required
@@ -846,7 +1117,7 @@ export function NominatePage() {
                       />
                     </label>
                     <label>
-                      Mobile number
+                      Mobile number *
                       <input
                         type="tel"
                         required
@@ -857,19 +1128,59 @@ export function NominatePage() {
                         placeholder="+919876543210"
                       />
                     </label>
+                    <label>
+                      Alternative contact number
+                      <input
+                        type="tel"
+                        pattern="(\+?[1-9][0-9]{7,14})?"
+                        maxLength={16}
+                        value={form.alternateMobile}
+                        onChange={(e) => update('alternateMobile', e.target.value)}
+                        placeholder="Optional backup number"
+                      />
+                    </label>
+                    <label>
+                      State / Region
+                      <select value={form.state} onChange={(e) => update('state', e.target.value)}>
+                        <option value="">Select state</option>
+                        {INDIAN_STATES.map((s) => (
+                          <option key={s} value={s}>
+                            {s}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                    <label>
+                      City
+                      <input
+                        maxLength={80}
+                        value={form.city}
+                        onChange={(e) => update('city', e.target.value)}
+                        placeholder="e.g. Chennai"
+                      />
+                    </label>
+                    <label className="checkbox-label whatsapp-toggle">
+                      <input
+                        type="checkbox"
+                        checked={form.whatsappAvailable}
+                        onChange={(e) => update('whatsappAvailable', e.target.checked)}
+                      />
+                      Primary mobile is available on WhatsApp
+                    </label>
                   </div>
+
                   {form.ageGroup === '8-17' && (
                     <div className="guardian-form">
                       <h3>
-                        <ShieldCheck size={19} /> A little extra care for young creators
+                        <ShieldCheck size={19} /> Parent / Legal Guardian Consent (Ages 8–17)
                       </h3>
                       <p>
-                        For nominees aged 8–17, a parent or legal guardian must provide their
-                        details and consent.
+                        For young creators aged 8–17, a parent or legal guardian must provide their
+                        details and explicit consent.
                       </p>
                       <div className="form-grid">
                         <label>
-                          Guardian full name
+                          Guardian full name *
                           <input
                             required
                             minLength={2}
@@ -879,7 +1190,7 @@ export function NominatePage() {
                           />
                         </label>
                         <label>
-                          Relationship
+                          Relationship *
                           <select
                             value={form.guardianRelationship}
                             onChange={(e) => update('guardianRelationship', e.target.value)}
@@ -889,7 +1200,7 @@ export function NominatePage() {
                           </select>
                         </label>
                         <label>
-                          Guardian email
+                          Guardian email *
                           <input
                             type="email"
                             required
@@ -899,7 +1210,7 @@ export function NominatePage() {
                           />
                         </label>
                         <label>
-                          Guardian mobile
+                          Guardian mobile *
                           <input
                             type="tel"
                             required
@@ -916,42 +1227,165 @@ export function NominatePage() {
                           required
                           checked={form.guardianConsent}
                           onChange={(e) => update('guardianConsent', e.target.checked)}
-                        />{' '}
+                        />
                         I confirm the parent or legal guardian consents to this nomination.
                       </label>
                     </div>
                   )}
                 </>
-              ) : step === 2 ? (
+              )}
+
+              {step === 2 && (
+                <>
+                  <h2>Social presence &amp; media.</h2>
+                  <p className="muted">
+                    Share your primary platform, optional portrait photo, and showcase links for the
+                    jury.
+                  </p>
+                  <div className="form-stack">
+                    <div className="photo-upload-box">
+                      <div className="photo-upload-preview">
+                        {form.photoUrl ? (
+                          <img src={form.photoUrl} alt="Nominee portrait preview" />
+                        ) : (
+                          <Camera size={28} />
+                        )}
+                      </div>
+                      <div className="photo-upload-info">
+                        <strong>Nominee portrait photo</strong>
+                        <p className="muted">
+                          Square portrait recommended (PNG, JPG, or WEBP up to 5 MB). Stored
+                          securely in Cloudinary.
+                        </p>
+                        <div className="avatar-btn-group">
+                          <input
+                            ref={photoRef}
+                            type="file"
+                            accept="image/png,image/jpeg,image/webp"
+                            className="sr-only"
+                            onChange={handlePhotoUpload}
+                          />
+                          <button
+                            type="button"
+                            className="button secondary small"
+                            disabled={uploadingPhoto}
+                            onClick={() => photoRef.current?.click()}
+                          >
+                            <Camera size={15} />{' '}
+                            {uploadingPhoto
+                              ? 'Uploading…'
+                              : form.photoUrl
+                                ? 'Replace photo'
+                                : 'Upload photo'}
+                          </button>
+                          {form.photoUrl && (
+                            <button
+                              type="button"
+                              className="button-danger-ghost"
+                              onClick={() =>
+                                setForm((v) => ({ ...v, photoUrl: '', photoPublicId: '' }))
+                              }
+                            >
+                              <Trash2 size={14} /> Remove
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="form-grid">
+                      <label>
+                        Primary social platform *
+                        <select
+                          value={form.primaryPlatform}
+                          onChange={(e) => update('primaryPlatform', e.target.value)}
+                        >
+                          {PLATFORMS.map((p) => (
+                            <option key={p} value={p}>
+                              {p}
+                            </option>
+                          ))}
+                        </select>
+                      </label>
+                      <label>
+                        Primary profile URL *
+                        <input
+                          type="url"
+                          required
+                          maxLength={500}
+                          pattern="https?://.*"
+                          value={form.socialUrl}
+                          onChange={(e) => update('socialUrl', e.target.value)}
+                          placeholder="https://instagram.com/yourhandle"
+                        />
+                      </label>
+                      <label>
+                        Intro / showcase video link
+                        <input
+                          type="url"
+                          maxLength={500}
+                          pattern="(https?://.*)?"
+                          value={form.introVideoUrl}
+                          onChange={(e) => update('introVideoUrl', e.target.value)}
+                          placeholder="https://youtube.com/watch?v=... (optional)"
+                        />
+                      </label>
+                      <label>
+                        Portfolio / website link
+                        <input
+                          type="url"
+                          maxLength={500}
+                          pattern="(https?://.*)?"
+                          value={form.portfolio}
+                          onChange={(e) => update('portfolio', e.target.value)}
+                          placeholder="https://yourportfolio.com (optional)"
+                        />
+                      </label>
+                      <label>
+                        Instagram URL (optional)
+                        <input
+                          type="url"
+                          maxLength={500}
+                          pattern="(https?://.*)?"
+                          value={form.instagram}
+                          onChange={(e) => update('instagram', e.target.value)}
+                          placeholder="https://instagram.com/..."
+                        />
+                      </label>
+                      <label>
+                        YouTube URL (optional)
+                        <input
+                          type="url"
+                          maxLength={500}
+                          pattern="(https?://.*)?"
+                          value={form.youtube}
+                          onChange={(e) => update('youtube', e.target.value)}
+                          placeholder="https://youtube.com/@..."
+                        />
+                      </label>
+                    </div>
+                  </div>
+                </>
+              )}
+
+              {step === 3 && (
                 <>
                   <h2>Let your work do the talking.</h2>
                   <p className="muted">
-                    Share a public profile and a short introduction to your creative journey.
+                    Share your creative journey, signature milestones, and the impact you have built
+                    with your community.
                   </p>
                   <div className="form-stack">
                     <label>
-                      Social media or portfolio URL
-                      <input
-                        type="url"
-                        required
-                        maxLength={500}
-                        pattern="https?://.*"
-                        value={form.socialUrl}
-                        onChange={(e) => update('socialUrl', e.target.value)}
-                        placeholder="https://instagram.com/yourprofile"
-                      />
-                      <small>Use a public HTTP or HTTPS link that reviewers can visit.</small>
-                    </label>
-                    <label>
-                      Introduction / short biography
+                      Introduction &amp; impact statement *
                       <textarea
                         required
                         minLength={30}
                         maxLength={2000}
-                        rows={7}
+                        rows={8}
                         value={form.bio}
                         onChange={(e) => update('bio', e.target.value)}
-                        placeholder="What do you create? Who do you inspire? Tell us about your work and the impact it has made."
+                        placeholder="What do you create? Who do you inspire? Highlight original work, campaigns, or community impact the jury should know."
                       />
                       <small className="character-count">
                         {form.bio.length} / 2,000 characters · minimum 30
@@ -959,19 +1393,35 @@ export function NominatePage() {
                     </label>
                   </div>
                 </>
-              ) : (
+              )}
+
+              {step === 4 && (
                 <>
                   <h2>Ready for your moment?</h2>
                   <p className="muted">
-                    Take a final look. Your submission will be sent for review.
+                    Review your nomination carefully before submitting it to the OCAI 2026 Jury.
                   </p>
                   <div className="review-summary">
-                    <h3>{form.nomineeName}</h3>
-                    <p>{award.title}</p>
+                    <div className="detail-identity">
+                      {form.photoUrl && (
+                        <img
+                          src={form.photoUrl}
+                          alt={form.nomineeName}
+                          className="detail-nominee-photo"
+                        />
+                      )}
+                      <div>
+                        <h3>{form.nomineeName}</h3>
+                        {form.creatorHandle && (
+                          <p className="detail-handle">@{form.creatorHandle.replace(/^@/, '')}</p>
+                        )}
+                        <p>{award.title}</p>
+                      </div>
+                    </div>
                     <dl>
                       <div>
                         <dt>Age group</dt>
-                        <dd>{form.ageGroup}</dd>
+                        <dd>{form.ageGroup} years</dd>
                       </div>
                       <div>
                         <dt>Email</dt>
@@ -979,18 +1429,34 @@ export function NominatePage() {
                       </div>
                       <div>
                         <dt>Mobile</dt>
-                        <dd>{form.mobile}</dd>
+                        <dd>
+                          {form.mobile}
+                          {form.whatsappAvailable ? ' · WhatsApp' : ''}
+                        </dd>
                       </div>
+                      {(form.city || form.state) && (
+                        <div>
+                          <dt>Location</dt>
+                          <dd>{[form.city, form.state].filter(Boolean).join(', ')}</dd>
+                        </div>
+                      )}
                       <div>
-                        <dt>Profile</dt>
+                        <dt>{form.primaryPlatform}</dt>
                         <dd>{form.socialUrl}</dd>
                       </div>
+                      {form.introVideoUrl && (
+                        <div>
+                          <dt>Showcase video</dt>
+                          <dd>{form.introVideoUrl}</dd>
+                        </div>
+                      )}
                     </dl>
                     <h4>Creator introduction</h4>
                     <p className="preserve">{form.bio}</p>
                     {form.ageGroup === '8-17' && (
-                      <p>
-                        <ShieldCheck size={16} /> Guardian: {form.guardianName} · Consent confirmed
+                      <p style={{ marginTop: 10 }}>
+                        <ShieldCheck size={16} style={{ display: 'inline', marginRight: 6 }} />
+                        Guardian: {form.guardianName} · Consent confirmed
                       </p>
                     )}
                   </div>
@@ -998,11 +1464,12 @@ export function NominatePage() {
                     <Info size={18} />
                     <span>
                       This uses one of your two category nominations. Duplicate submissions in the
-                      same category are not allowed.
+                      same category are not permitted.
                     </span>
                   </div>
                 </>
               )}
+
               <div className="form-actions">
                 {step > 1 ? (
                   <button
@@ -1013,11 +1480,11 @@ export function NominatePage() {
                     <ChevronLeft size={17} /> Back
                   </button>
                 ) : (
-                  <span>Step {step} of 3</span>
+                  <span>Step {step} of 4</span>
                 )}
                 <button className="button" disabled={busy || (user?.nominationCount ?? 0) >= 2}>
-                  {busy ? 'Submitting…' : step === 3 ? 'Submit nomination' : 'Continue'}
-                  {step === 3 ? <Send size={16} /> : <ChevronRight size={16} />}
+                  {busy ? 'Submitting…' : step === 4 ? 'Submit nomination' : 'Continue'}
+                  {step === 4 ? <Send size={16} /> : <ChevronRight size={16} />}
                 </button>
               </div>
               {(user?.nominationCount ?? 0) >= 2 && (
@@ -1042,13 +1509,18 @@ export function MyNominations() {
   return (
     <div className="page-container">
       <PageHeading
-        eyebrow="YOUR CREATOR WORKSPACE"
+        eyebrow="YOUR CREATOR HUB"
         title={`Your journey, ${user?.name.split(' ')[0]}.`}
-        description="Every story matters. Follow yours from nomination to recognition."
+        description="Track every nomination, read jury remarks, and print your official confirmation pass."
         action={
-          <Link className="button" to="/awards">
-            <Plus size={18} /> Explore awards
-          </Link>
+          <div className="avatar-btn-group">
+            <Link className="button secondary" to="/settings">
+              Profile &amp; 2FA
+            </Link>
+            <Link className="button" to="/awards">
+              <Plus size={18} /> Explore awards
+            </Link>
+          </div>
         }
       />
       <div className="personal-banner">
@@ -1098,7 +1570,12 @@ export function MyNominations() {
           {data.items.map((n, index) => (
             <article className="nomination-card" key={n._id}>
               <div className="nomination-card-head">
-                <span className="discipline-code">ENTRY 0{index + 1}</span>
+                <div className="nomination-card-id">
+                  {n.photoUrl && (
+                    <img src={n.photoUrl} alt={n.nomineeName} className="nomination-thumb" />
+                  )}
+                  <span className="discipline-code">ENTRY 0{index + 1}</span>
+                </div>
                 <Status value={n.status} />
               </div>
               <h3>{n.awardTitle}</h3>
@@ -1107,12 +1584,18 @@ export function MyNominations() {
                 <span>· {n.nominateFor === 'self' ? 'Self nomination' : 'Nominated by you'}</span>
               </p>
               <code>{n.nominationId}</code>
+              <NominationTimeline status={n.status} />
+              {n.remarks && (
+                <p className="nomination-remark-preview">
+                  <strong>Jury note:</strong> {n.remarks}
+                </p>
+              )}
               <div className="nomination-card-bottom">
                 <span>
                   <Clock3 size={15} /> {formatDate(n.createdAt)}
                 </span>
                 <button className="text-button" onClick={() => setSelected(n)}>
-                  View details <ChevronRight size={16} />
+                  View pass &amp; details <ChevronRight size={16} />
                 </button>
               </div>
             </article>
@@ -1135,8 +1618,8 @@ export function MyNominations() {
         </Empty>
       )}
       {selected && (
-        <Modal title="Your nomination" onClose={() => setSelected(null)}>
-          <NominationDetails item={selected} />
+        <Modal title="Official nomination pass" onClose={() => setSelected(null)}>
+          <NominationDetails item={selected} allowPrint />
         </Modal>
       )}
     </div>

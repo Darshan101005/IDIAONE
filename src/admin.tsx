@@ -11,9 +11,15 @@ import {
   Eye,
   Pencil,
   ShieldCheck,
+  ShieldOff,
   BarChart3,
   ArrowUpRight,
+  Download,
+  Trash2,
+  UserCog,
+  Activity,
 } from 'lucide-react';
+import { ASSETS } from './assets';
 import { api, queryString, send, RequestError } from './api';
 import { useDebounce, useResource } from './hooks';
 import {
@@ -26,9 +32,21 @@ import {
   SearchBox,
   Spinner,
   Status,
+  UserAvatar,
   formatDate,
 } from './components';
-import type { Award, Nomination, PageData, Stats, User } from './types';
+import type { AdminUserItem, Award, Nomination, PageData, Stats, User } from './types';
+
+function formatAuditLabel(action: string) {
+  const map: Record<string, string> = {
+    'nomination.review': 'Reviewed nomination',
+    'admin.create': 'Added administrator',
+    'admin.update': 'Updated administrator',
+    'admin.delete': 'Removed administrator',
+  };
+  return map[action] ?? action;
+}
+
 export function AdminDashboard() {
   const { data, error, loading, reload } = useResource<Stats>('/admin/dashboard');
   if (loading) return <Spinner />;
@@ -46,11 +64,16 @@ export function AdminDashboard() {
       <PageHeading
         eyebrow="THE BIG PICTURE"
         title="Every impact starts here."
-        description="Your overview of the OCAI Awards nomination journey."
+        description="Live overview of OCAI 2026 nominations, jury reviews, and platform administration."
         action={
-          <Link to="/admin/nominations" className="button">
-            Review nominations
-          </Link>
+          <div className="avatar-btn-group">
+            <Link to="/admin/admins" className="button secondary">
+              <UserCog size={16} /> Manage admins ({data.admins ?? 1})
+            </Link>
+            <Link to="/admin/nominations" className="button">
+              Review nominations
+            </Link>
+          </div>
         }
       />
       <div className="stat-grid">
@@ -98,7 +121,7 @@ export function AdminDashboard() {
           </div>
         </section>
         <section className="spotlight-panel">
-          <img src="/images/stage-02.webp" alt="" aria-hidden="true" className="spotlight-bg" />
+          <img src={ASSETS['stage-02']} alt="" aria-hidden="true" className="spotlight-bg" />
           <div className="spotlight-content">
             <span className="eyebrow">A STAGE FOR EVERY VOICE</span>
             <h2>
@@ -113,53 +136,89 @@ export function AdminDashboard() {
           </div>
         </section>
       </div>
-      <section className="panel">
-        <div className="panel-heading">
-          <div>
-            <h2>Latest nominations</h2>
-            <p>The newest stories waiting to be discovered.</p>
+      <div className="dashboard-bottom-grid">
+        <section className="panel">
+          <div className="panel-heading">
+            <div>
+              <h2>Latest nominations</h2>
+              <p>The newest stories waiting to be discovered.</p>
+            </div>
+            <Link className="text-button" to="/admin/nominations">
+              View all
+            </Link>
           </div>
-          <Link className="text-button" to="/admin/nominations">
-            View all
-          </Link>
-        </div>
-        {data.recent.length ? (
-          <div className="table-wrap">
-            <table>
-              <thead>
-                <tr>
-                  <th>Nominee</th>
-                  <th>Award category</th>
-                  <th>Submitted</th>
-                  <th>Status</th>
-                </tr>
-              </thead>
-              <tbody>
-                {data.recent.map((n) => (
-                  <tr key={n._id}>
-                    <td>
-                      <strong>{n.nomineeName}</strong>
-                      <small>{n.nominationId.slice(0, 19)}…</small>
-                    </td>
-                    <td>{n.awardTitle}</td>
-                    <td>{formatDate(n.createdAt)}</td>
-                    <td>
-                      <Status value={n.status} />
-                    </td>
+          {data.recent.length ? (
+            <div className="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Nominee</th>
+                    <th>Award category</th>
+                    <th>Submitted</th>
+                    <th>Status</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
+                </thead>
+                <tbody>
+                  {data.recent.map((n) => (
+                    <tr key={n._id}>
+                      <td>
+                        <div className="user-cell">
+                          <UserAvatar name={n.nomineeName} avatarUrl={n.photoUrl} size="sm" />
+                          <div>
+                            <strong>{n.nomineeName}</strong>
+                            <small>{n.nominationId.slice(0, 19)}…</small>
+                          </div>
+                        </div>
+                      </td>
+                      <td>{n.awardTitle}</td>
+                      <td>{formatDate(n.createdAt)}</td>
+                      <td>
+                        <Status value={n.status} />
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          ) : (
+            <Empty title="The stage is ready">
+              New nominations will appear here as creators submit their stories.
+            </Empty>
+          )}
+        </section>
+
+        <section className="panel">
+          <div className="panel-heading">
+            <div>
+              <h2>Recent admin activity</h2>
+              <p>Audited actions across the platform.</p>
+            </div>
+            <Activity size={20} />
           </div>
-        ) : (
-          <Empty title="The stage is ready">
-            New nominations will appear here as creators submit their stories.
-          </Empty>
-        )}
-      </section>
+          {data.activities?.length ? (
+            <div className="audit-list">
+              {data.activities.map((item) => (
+                <div className="audit-row" key={item._id}>
+                  <strong>{formatAuditLabel(item.action)}</strong>
+                  <small>
+                    by {item.actor?.name ?? 'Administrator'} · {formatDate(item.createdAt)}
+                  </small>
+                </div>
+              ))}
+            </div>
+          ) : (
+            <div style={{ padding: '0 24px 28px' }}>
+              <p className="muted" style={{ fontSize: '0.82rem' }}>
+                Reviews and administrator updates will be logged here.
+              </p>
+            </div>
+          )}
+        </section>
+      </div>
     </>
   );
 }
+
 export function AdminNominations() {
   const [search, setSearch] = useState(''),
     [status, setStatus] = useState(''),
@@ -168,7 +227,6 @@ export function AdminNominations() {
     [reviewStatus, setReviewStatus] = useState('Pending'),
     [remarks, setRemarks] = useState(''),
     [saving, setSaving] = useState(false),
-    [saveError, setSaveError] = useState(''),
     debounced = useDebounce(search);
   const { data, error, loading, reload } = useResource<PageData<Nomination>>(
     `/admin/nominations?${queryString({ page, search: debounced, status, limit: 10 })}`,
@@ -177,13 +235,11 @@ export function AdminNominations() {
     setSelected(n);
     setReviewStatus(n.status);
     setRemarks(n.remarks);
-    setSaveError('');
   }
   async function save(e: FormEvent) {
     e.preventDefault();
     if (!selected) return;
     setSaving(true);
-    setSaveError('');
     try {
       await api(
         `/admin/nominations/${selected._id}/status`,
@@ -193,42 +249,48 @@ export function AdminNominations() {
       toast.success(`Nomination updated to ${reviewStatus}.`);
       reload();
     } catch (e) {
-      const msg = (e as Error).message;
-      setSaveError(msg);
-      toast.error(msg);
+      toast.error((e as Error).message);
     } finally {
       setSaving(false);
     }
   }
+  const exportUrl = `/api/admin/nominations/export?${queryString({ search: debounced, status })}`;
   return (
     <>
       <PageHeading
-        eyebrow="RECOGNISE THE IMPACT"
+        eyebrow="JURY EVALUATION"
         title="Nomination inbox"
-        description="Discover the stories, review the details, and give every creator a considered response."
+        description="Review creator portfolios, update nomination status, and export filtered records."
+        action={
+          <a href={exportUrl} className="button secondary" download="ocai-2026-nominations.csv">
+            <Download size={16} /> Export CSV
+          </a>
+        }
       />
       <div className="data-toolbar">
+        <div className="filter-tabs" aria-label="Filter nomination status">
+          {['', 'Pending', 'Accepted', 'Rejected'].map((s) => (
+            <button
+              key={s}
+              type="button"
+              className={status === s ? 'selected' : ''}
+              onClick={() => {
+                setStatus(s);
+                setPage(1);
+              }}
+            >
+              {s || 'All statuses'}
+            </button>
+          ))}
+        </div>
         <SearchBox
           value={search}
           onChange={(v) => {
             setSearch(v);
             setPage(1);
           }}
-          placeholder="Search name, reference, email or award"
+          placeholder="Search name, handle, reference, email or award"
         />
-        <select
-          aria-label="Filter nomination status"
-          value={status}
-          onChange={(e) => {
-            setStatus(e.target.value);
-            setPage(1);
-          }}
-        >
-          <option value="">All statuses</option>
-          {['Pending', 'Accepted', 'Rejected'].map((s) => (
-            <option key={s}>{s}</option>
-          ))}
-        </select>
       </div>
       <section className="panel">
         {loading ? (
@@ -252,8 +314,13 @@ export function AdminNominations() {
                   {data.items.map((n) => (
                     <tr key={n._id}>
                       <td>
-                        <strong>{n.nomineeName}</strong>
-                        <small title={n.nominationId}>{n.nominationId.slice(0, 19)}…</small>
+                        <div className="user-cell">
+                          <UserAvatar name={n.nomineeName} avatarUrl={n.photoUrl} size="sm" />
+                          <div>
+                            <strong>{n.nomineeName}</strong>
+                            <small title={n.nominationId}>{n.nominationId.slice(0, 19)}…</small>
+                          </div>
+                        </div>
                       </td>
                       <td>{n.awardTitle}</td>
                       <td>{formatDate(n.createdAt)}</td>
@@ -291,8 +358,7 @@ export function AdminNominations() {
         >
           <NominationDetails item={selected} />
           <form onSubmit={save} className="review-form">
-            <h3>Administrator review</h3>
-            {saveError && <ErrorBox message={saveError} />}
+            <h3>Jury decision</h3>
             <div className="form-stack">
               <label>
                 Nomination status
@@ -311,7 +377,7 @@ export function AdminNominations() {
                   onChange={(e) => setRemarks(e.target.value)}
                   placeholder="Add a thoughtful note for the nominee…"
                 />
-                <small>These remarks are visible to the submitting user.</small>
+                <small>These remarks are visible to the submitting creator.</small>
               </label>
               <button className="button" disabled={saving}>
                 {saving ? 'Saving…' : 'Save review'}
@@ -323,6 +389,7 @@ export function AdminNominations() {
     </>
   );
 }
+
 const blankAward = {
   title: '',
   description: '',
@@ -331,6 +398,7 @@ const blankAward = {
   ageGroups: ['18-25', '26-40', '41+'],
   active: true,
 };
+
 export function AdminAwards() {
   const [search, setSearch] = useState(''),
     [page, setPage] = useState(1),
@@ -338,7 +406,6 @@ export function AdminAwards() {
     [editing, setEditing] = useState<Award | 'new' | null>(null),
     [form, setForm] = useState(blankAward),
     [saving, setSaving] = useState(false),
-    [saveError, setSaveError] = useState(''),
     debounced = useDebounce(search);
   const { data, error, loading, reload } = useResource<PageData<Award>>(
     `/admin/awards?${queryString({ page, search: debounced, active, limit: 10 })}`,
@@ -357,29 +424,24 @@ export function AdminAwards() {
             active: award.active,
           },
     );
-    setSaveError('');
   }
   async function save(e: FormEvent) {
     e.preventDefault();
     if (!editing) return;
     setSaving(true);
-    setSaveError('');
     try {
       await api(
         editing === 'new' ? '/admin/awards' : `/admin/awards/${editing._id}`,
         send(editing === 'new' ? 'POST' : 'PATCH', form),
       );
       setEditing(null);
-      toast.success(
-        editing === 'new' ? 'Award category created.' : 'Award category updated.',
-      );
+      toast.success(editing === 'new' ? 'Award category created.' : 'Award category updated.');
       reload();
     } catch (e) {
       const msg =
         e instanceof RequestError && e.details
           ? e.details.map((d) => d.message).join(' ')
           : (e as Error).message;
-      setSaveError(msg);
       toast.error(msg);
     } finally {
       setSaving(false);
@@ -390,7 +452,7 @@ export function AdminAwards() {
       <PageHeading
         eyebrow="CURATE THE COLLECTION"
         title="Award categories"
-        description="Create meaningful opportunities for every kind of creative impact."
+        description="Create, update, and activate official award categories for OCAI 2026."
         action={
           <button className="button" onClick={() => open('new')}>
             <Plus size={18} /> Create category
@@ -477,7 +539,6 @@ export function AdminAwards() {
           }}
         >
           <form onSubmit={save} className="form-stack">
-            {saveError && <ErrorBox message={saveError} />}
             <label>
               Award title
               <input
@@ -546,14 +607,13 @@ export function AdminAwards() {
                 type="checkbox"
                 checked={form.active}
                 onChange={(e) => setForm({ ...form, active: e.target.checked })}
-              />{' '}
+              />
               Active and open for nominations
             </label>
             <div className="info-note">
               <ShieldCheck size={18} />
               <span>
-                Deactivating a category prevents new submissions. Existing nominations are
-                preserved.
+                Deactivating a category prevents new submissions while preserving existing records.
               </span>
             </div>
             <button className="button" disabled={saving || !form.ageGroups.length}>
@@ -565,55 +625,28 @@ export function AdminAwards() {
     </>
   );
 }
+
 type ListedUser = User & { _id: string; createdAt: string };
+
 export function AdminUsers() {
   const [search, setSearch] = useState(''),
     [page, setPage] = useState(1),
     [selected, setSelected] = useState<string | null>(null),
-    [addingAdmin, setAddingAdmin] = useState(false),
-    [adminForm, setAdminForm] = useState({ name: '', email: '', password: '' }),
-    [adminSaving, setAdminSaving] = useState(false),
-    [adminError, setAdminError] = useState(''),
     debounced = useDebounce(search);
   const { data, error, loading, reload } = useResource<PageData<ListedUser>>(
     `/admin/users?${queryString({ page, search: debounced, limit: 10 })}`,
   );
-  async function createAdmin(e: FormEvent) {
-    e.preventDefault();
-    setAdminSaving(true);
-    setAdminError('');
-    try {
-      const res = await api<{ user: User }>('/admin/admins', send('POST', adminForm));
-      setAddingAdmin(false);
-      setAdminForm({ name: '', email: '', password: '' });
-      toast.success(`Administrator ${res.user.name} (${res.user.email}) added.`);
-    } catch (e) {
-      const msg =
-        e instanceof RequestError && e.details
-          ? e.details.map((d) => d.message).join(' ')
-          : (e as Error).message;
-      setAdminError(msg);
-      toast.error(msg);
-    } finally {
-      setAdminSaving(false);
-    }
-  }
+
   return (
     <>
       <PageHeading
         eyebrow="THE CREATIVE COMMUNITY"
-        title="Registered users"
-        description="Get to know your creators and the nominations behind each account."
+        title="Registered creators"
+        description="Inspect registered creator accounts, profiles, and their submitted nominations."
         action={
-          <button
-            className="button"
-            onClick={() => {
-              setAdminError('');
-              setAddingAdmin(true);
-            }}
-          >
-            <Plus size={18} /> Add administrator
-          </button>
+          <Link to="/admin/admins" className="button secondary">
+            <UserCog size={17} /> Manage admins
+          </Link>
         }
       />
       <div className="data-toolbar">
@@ -623,7 +656,7 @@ export function AdminUsers() {
             setSearch(v);
             setPage(1);
           }}
-          placeholder="Search users by name or email"
+          placeholder="Search creators by name, handle, or email"
         />
       </div>
       <section className="panel">
@@ -639,6 +672,7 @@ export function AdminUsers() {
                   <tr>
                     <th>Creator</th>
                     <th>Email address</th>
+                    <th>2FA</th>
                     <th>Joined</th>
                     <th>Nominations</th>
                     <th>Details</th>
@@ -649,11 +683,19 @@ export function AdminUsers() {
                     <tr key={u._id}>
                       <td>
                         <div className="user-cell">
-                          <span className="avatar">{u.name.charAt(0)}</span>
-                          <strong>{u.name}</strong>
+                          <UserAvatar name={u.name} avatarUrl={u.avatarUrl} size="sm" />
+                          <div>
+                            <strong>{u.name}</strong>
+                            {u.creatorHandle && <small>@{u.creatorHandle.replace(/^@/, '')}</small>}
+                          </div>
                         </div>
                       </td>
                       <td>{u.email}</td>
+                      <td>
+                        <span className={`twofa-mini-badge ${u.twoFactorEnabled ? 'on' : 'off'}`}>
+                          {u.twoFactorEnabled ? 'Enabled' : 'Off'}
+                        </span>
+                      </td>
                       <td>{formatDate(u.createdAt)}</td>
                       <td>{u.nominationCount} / 2</td>
                       <td>
@@ -673,7 +715,7 @@ export function AdminUsers() {
             <Pagination data={data.pagination} onPage={setPage} />
           </>
         ) : (
-          <Empty title="No matching users">Try another name or email address.</Empty>
+          <Empty title="No matching creators">Try another name or email address.</Empty>
         )}
       </section>
       {selected && (
@@ -681,65 +723,10 @@ export function AdminUsers() {
           <UserDetail id={selected} />
         </Modal>
       )}
-      {addingAdmin && (
-        <Modal
-          title="Add administrator"
-          onClose={() => {
-            if (!adminSaving) setAddingAdmin(false);
-          }}
-        >
-          <form onSubmit={createAdmin} className="form-stack">
-            {adminError && <ErrorBox message={adminError} />}
-            <label>
-              Full name
-              <input
-                required
-                minLength={2}
-                maxLength={80}
-                value={adminForm.name}
-                onChange={(e) => setAdminForm({ ...adminForm, name: e.target.value })}
-                placeholder="Administrator name"
-              />
-            </label>
-            <label>
-              Email address
-              <input
-                type="email"
-                required
-                maxLength={254}
-                value={adminForm.email}
-                onChange={(e) => setAdminForm({ ...adminForm, email: e.target.value })}
-                placeholder="admin@idiaone.com"
-              />
-            </label>
-            <label>
-              Password
-              <input
-                type="password"
-                required
-                minLength={8}
-                maxLength={72}
-                value={adminForm.password}
-                onChange={(e) => setAdminForm({ ...adminForm, password: e.target.value })}
-                placeholder="At least 8 characters"
-              />
-            </label>
-            <div className="info-note">
-              <ShieldCheck size={18} />
-              <span>
-                The new administrator will have full access to review nominations, manage award
-                categories, and view registered creators.
-              </span>
-            </div>
-            <button className="button" disabled={adminSaving}>
-              {adminSaving ? 'Creating…' : 'Create administrator'}
-            </button>
-          </form>
-        </Modal>
-      )}
     </>
   );
 }
+
 function UserDetail({ id }: { id: string }) {
   const { data, error, loading, reload } = useResource<{ user: User; nominations: Nomination[] }>(
     `/admin/users/${id}`,
@@ -751,10 +738,15 @@ function UserDetail({ id }: { id: string }) {
   ) : data ? (
     <>
       <div className="profile-header">
-        <span className="avatar large">{data.user.name[0]}</span>
+        <UserAvatar name={data.user.name} avatarUrl={data.user.avatarUrl} size="lg" />
         <div>
           <h3>{data.user.name}</h3>
           <p>{data.user.email}</p>
+          {(data.user.city || data.user.state) && (
+            <small className="muted">
+              {[data.user.city, data.user.state].filter(Boolean).join(', ')}
+            </small>
+          )}
         </div>
       </div>
       <h3>Associated nominations</h3>
@@ -772,4 +764,282 @@ function UserDetail({ id }: { id: string }) {
       )}
     </>
   ) : null;
+}
+
+export function AdminAdmins() {
+  const [search, setSearch] = useState(''),
+    [page, setPage] = useState(1),
+    [modalMode, setModalMode] = useState<'create' | AdminUserItem | null>(null),
+    [deleting, setDeleting] = useState<AdminUserItem | null>(null),
+    [form, setForm] = useState({ name: '', email: '', password: '' }),
+    [busy, setBusy] = useState(false),
+    debounced = useDebounce(search);
+
+  const { data, error, loading, reload } = useResource<PageData<AdminUserItem>>(
+    `/admin/admins?${queryString({ page, search: debounced, limit: 10 })}`,
+  );
+
+  function openCreate() {
+    setForm({ name: '', email: '', password: '' });
+    setModalMode('create');
+  }
+
+  function openEdit(admin: AdminUserItem) {
+    setForm({ name: admin.name, email: admin.email, password: '' });
+    setModalMode(admin);
+  }
+
+  async function saveAdmin(e: FormEvent) {
+    e.preventDefault();
+    if (!modalMode) return;
+    setBusy(true);
+    try {
+      if (modalMode === 'create') {
+        const res = await api<{ user: User }>('/admin/admins', send('POST', form));
+        toast.success(`Administrator ${res.user.name} created.`);
+      } else {
+        const payload: Record<string, string> = {
+          name: form.name,
+          email: form.email,
+          ...(form.password.trim() ? { password: form.password } : {}),
+        };
+        const res = await api<{ user: User }>(
+          `/admin/admins/${modalMode._id}`,
+          send('PATCH', payload),
+        );
+        toast.success(
+          form.password.trim()
+            ? `Updated ${res.user.name} and reset their password.`
+            : `Updated ${res.user.name}.`,
+        );
+      }
+      setModalMode(null);
+      reload();
+    } catch (err) {
+      const msg =
+        err instanceof RequestError && err.details
+          ? err.details.map((d) => d.message).join(' ')
+          : (err as Error).message;
+      toast.error(msg);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function confirmDelete() {
+    if (!deleting) return;
+    setBusy(true);
+    try {
+      await api(`/admin/admins/${deleting._id}`, send('DELETE'));
+      toast.success(`Administrator ${deleting.name} removed.`);
+      setDeleting(null);
+      reload();
+    } catch (err) {
+      toast.error((err as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <>
+      <PageHeading
+        eyebrow="TEAM ADMINISTRATION"
+        title="Manage administrators"
+        description="Add team administrators, update profiles or reset passwords, and remove accounts. Your active account cannot be deleted."
+        action={
+          <button className="button" onClick={openCreate}>
+            <Plus size={18} /> Add administrator
+          </button>
+        }
+      />
+      <div className="data-toolbar">
+        <SearchBox
+          value={search}
+          onChange={(v) => {
+            setSearch(v);
+            setPage(1);
+          }}
+          placeholder="Search administrators by name or email"
+        />
+      </div>
+      <section className="panel">
+        {loading ? (
+          <Spinner />
+        ) : error ? (
+          <ErrorBox message={error} retry={reload} />
+        ) : data?.items.length ? (
+          <>
+            <div className="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Administrator</th>
+                    <th>Email address</th>
+                    <th>2FA Security</th>
+                    <th>Added</th>
+                    <th>Actions</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {data.items.map((a) => (
+                    <tr key={a._id}>
+                      <td>
+                        <div className="user-cell">
+                          <UserAvatar name={a.name} avatarUrl={a.avatarUrl} size="sm" />
+                          <div>
+                            <strong>
+                              {a.name} {a.isSelf && <span className="self-badge">You</span>}
+                            </strong>
+                          </div>
+                        </div>
+                      </td>
+                      <td>{a.email}</td>
+                      <td>
+                        <span className={`twofa-mini-badge ${a.twoFactorEnabled ? 'on' : 'off'}`}>
+                          {a.twoFactorEnabled ? (
+                            <>
+                              <ShieldCheck size={12} /> 2FA On
+                            </>
+                          ) : (
+                            <>
+                              <ShieldOff size={12} /> 2FA Off
+                            </>
+                          )}
+                        </span>
+                      </td>
+                      <td>{a.createdAt ? formatDate(a.createdAt) : '—'}</td>
+                      <td>
+                        <div className="table-action-group">
+                          <button
+                            className="table-button"
+                            onClick={() => openEdit(a)}
+                            aria-label={`Edit ${a.name}`}
+                          >
+                            <Pencil size={14} /> Edit
+                          </button>
+                          {a.isSelf ? (
+                            <span
+                              className="self-lock-note"
+                              title="You cannot delete your own active account"
+                            >
+                              Active session
+                            </span>
+                          ) : (
+                            <button
+                              className="table-button danger"
+                              onClick={() => setDeleting(a)}
+                              aria-label={`Delete ${a.name}`}
+                            >
+                              <Trash2 size={14} /> Delete
+                            </button>
+                          )}
+                        </div>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            <Pagination data={data.pagination} onPage={setPage} />
+          </>
+        ) : (
+          <Empty title="No administrators found">Try another search query.</Empty>
+        )}
+      </section>
+
+      {modalMode && (
+        <Modal
+          title={modalMode === 'create' ? 'Add administrator' : `Edit ${modalMode.name}`}
+          onClose={() => {
+            if (!busy) setModalMode(null);
+          }}
+        >
+          <form onSubmit={saveAdmin} className="form-stack">
+            <label>
+              Full name
+              <input
+                required
+                minLength={2}
+                maxLength={80}
+                value={form.name}
+                onChange={(e) => setForm({ ...form, name: e.target.value })}
+                placeholder="Administrator name"
+              />
+            </label>
+            <label>
+              Email address
+              <input
+                type="email"
+                required
+                maxLength={254}
+                value={form.email}
+                onChange={(e) => setForm({ ...form, email: e.target.value })}
+                placeholder="admin@idiaone.com"
+              />
+            </label>
+            <label>
+              {modalMode === 'create' ? 'Password' : 'Reset password (optional)'}
+              <input
+                type="password"
+                required={modalMode === 'create'}
+                minLength={modalMode === 'create' || form.password ? 8 : undefined}
+                maxLength={72}
+                value={form.password}
+                onChange={(e) => setForm({ ...form, password: e.target.value })}
+                placeholder={
+                  modalMode === 'create'
+                    ? 'Minimum 8 characters'
+                    : 'Leave blank to keep existing password'
+                }
+              />
+              {modalMode !== 'create' && (
+                <small>
+                  Entering a new password immediately resets access and signs out their active
+                  sessions.
+                </small>
+              )}
+            </label>
+            <button className="button" disabled={busy}>
+              {busy ? 'Saving…' : modalMode === 'create' ? 'Create administrator' : 'Save changes'}
+            </button>
+          </form>
+        </Modal>
+      )}
+
+      {deleting && (
+        <Modal
+          title="Remove administrator"
+          onClose={() => {
+            if (!busy) setDeleting(null);
+          }}
+        >
+          <div className="form-stack">
+            <p>
+              Are you sure you want to permanently remove <strong>{deleting.name}</strong> (
+              <code>{deleting.email}</code>)? Their active sessions will be revoked immediately.
+            </p>
+            <div className="avatar-btn-group">
+              <button
+                type="button"
+                className="button-danger"
+                disabled={busy}
+                onClick={confirmDelete}
+              >
+                <Trash2 size={15} /> {busy ? 'Removing…' : 'Delete administrator'}
+              </button>
+              <button
+                type="button"
+                className="button secondary"
+                disabled={busy}
+                onClick={() => setDeleting(null)}
+              >
+                Cancel
+              </button>
+            </div>
+          </div>
+        </Modal>
+      )}
+    </>
+  );
 }
