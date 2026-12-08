@@ -102,6 +102,13 @@ app.use((error: any, req: express.Request, res: express.Response, _next: express
     status = 400;
     code = 'INVALID_JSON';
     message = 'Request body must be valid JSON.';
+  } else if (error.name === 'MulterError') {
+    status = error.code === 'LIMIT_FILE_SIZE' ? 413 : 400;
+    code = error.code === 'LIMIT_FILE_SIZE' ? 'FILE_TOO_LARGE' : 'UPLOAD_ERROR';
+    message =
+      error.code === 'LIMIT_FILE_SIZE'
+        ? 'Image must be 5 MB or smaller.'
+        : 'Unable to process uploaded file.';
   } else if (error.type === 'entity.too.large') {
     status = 413;
     code = 'PAYLOAD_TOO_LARGE';

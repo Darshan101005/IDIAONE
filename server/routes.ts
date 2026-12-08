@@ -76,7 +76,6 @@ function verifyUserTwoFactor(
   return { valid: false, usedRecoveryIndex: -1 };
 }
 
-// === Authentication & 2FA ===
 api.post('/auth/register', authThrottle, async (req, res) => {
   const input = registerSchema.parse(req.body);
   const passwordHash = await bcrypt.hash(input.password, 12);
@@ -165,7 +164,6 @@ api.delete('/auth/sessions', authenticate, async (req, res) => {
   ok(res, { revoked: result.deletedCount });
 });
 
-// === Profile & Account Security (Creators & Admins) ===
 api.patch('/profile', authenticate, async (req, res) => {
   const input = profileUpdateSchema.parse(req.body);
   const user = await User.findByIdAndUpdate(
@@ -268,7 +266,6 @@ api.post('/profile/2fa/disable', authenticate, async (req, res) => {
   ok(res, { user: publicUser(user) });
 });
 
-// === Pagination helper ===
 function paging(query: unknown) {
   const parsed = paginationSchema.parse(query);
   return { ...parsed, skip: (parsed.page - 1) * parsed.limit };
@@ -297,7 +294,6 @@ async function list(
   };
 }
 
-// === Public Awards ===
 api.get('/awards', async (req, res) => {
   const p = paging(req.query),
     filter: any = { active: true };
@@ -322,7 +318,6 @@ api.get('/awards/:id', async (req, res) => {
   ok(res, { award });
 });
 
-// === Creator Nominations ===
 api.post(
   '/nominations/upload-photo',
   authenticate,
@@ -407,7 +402,6 @@ api.get('/nominations/me', authenticate, userOnly, async (req, res) => {
   ok(res, await list(Nomination, filter, p));
 });
 
-// === Administrator Endpoints ===
 api.use('/admin', authenticate, adminOnly);
 
 api.get('/admin/dashboard', async (_req, res) => {
@@ -622,7 +616,6 @@ api.patch('/admin/awards/:id', async (req, res) => {
   ok(res, { award });
 });
 
-// === Manage Users ===
 api.get('/admin/users', async (req, res) => {
   const p = paging(req.query),
     filter: any = { role: 'user' };
@@ -630,7 +623,16 @@ api.get('/admin/users', async (req, res) => {
     filter.$or = ['name', 'email', 'creatorHandle'].map((key) => ({
       [key]: { $regex: escapeRegex(p.search), $options: 'i' },
     }));
-  ok(res, await list(User, filter, p));
+  ok(
+    res,
+    await list(
+      User,
+      filter,
+      p,
+      undefined,
+      'name email role nominationCount avatarUrl creatorHandle city state twoFactorEnabled createdAt',
+    ),
+  );
 });
 
 api.get('/admin/users/:id', async (req, res) => {
@@ -645,7 +647,6 @@ api.get('/admin/users/:id', async (req, res) => {
   ok(res, { user: publicUser(user), nominations });
 });
 
-// === Manage Administrators (List, Create, Edit/Reset Password, Delete with No Self-Destruct) ===
 api.get('/admin/admins', async (req, res) => {
   const p = paging(req.query),
     filter: any = { role: 'admin' };
@@ -653,7 +654,13 @@ api.get('/admin/admins', async (req, res) => {
     filter.$or = ['name', 'email'].map((key) => ({
       [key]: { $regex: escapeRegex(p.search), $options: 'i' },
     }));
-  const result = await list(User, filter, p);
+  const result = await list(
+    User,
+    filter,
+    p,
+    undefined,
+    'name email role avatarUrl twoFactorEnabled createdAt',
+  );
   ok(res, {
     items: result.items.map((u: any) => ({
       ...publicUser(u),

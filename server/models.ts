@@ -42,6 +42,7 @@ const awardSchema = new Schema(
   options,
 );
 awardSchema.index({ slug: 1 }, { unique: true });
+awardSchema.index({ active: 1, createdAt: -1, _id: -1 });
 awardSchema.index({ active: 1, discipline: 1, createdAt: -1, _id: -1 });
 
 const nominationSchema = new Schema(
@@ -102,6 +103,8 @@ const nominationSchema = new Schema(
 nominationSchema.index({ nominationId: 1 }, { unique: true });
 nominationSchema.index({ user: 1, award: 1 }, { unique: true });
 nominationSchema.index({ user: 1, createdAt: -1, _id: -1 });
+nominationSchema.index({ user: 1, status: 1, createdAt: -1, _id: -1 });
+nominationSchema.index({ award: 1, createdAt: -1, _id: -1 });
 nominationSchema.index({ status: 1, createdAt: -1, _id: -1 });
 nominationSchema.index({ createdAt: -1, _id: -1 });
 
@@ -117,7 +120,7 @@ const sessionSchema = new Schema(
   { versionKey: false },
 );
 sessionSchema.index({ expiresAt: 1 }, { expireAfterSeconds: 0 });
-sessionSchema.index({ user: 1 });
+sessionSchema.index({ user: 1, expiresAt: 1 });
 
 const rateSchema = new Schema(
   { _id: String, count: Number, expiresAt: Date },
