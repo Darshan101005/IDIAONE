@@ -4,7 +4,6 @@ import {
   Check,
   ChevronLeft,
   ChevronRight,
-  LoaderCircle,
   Search,
   X,
   AlertCircle,
@@ -52,8 +51,177 @@ export function UserAvatar({
 
 export function Spinner() {
   return (
-    <div className="loading" role="status">
-      <LoaderCircle className="spin" /> Loading…
+    <div className="page-container" role="status" aria-label="Loading">
+      <div className="skeleton-stack">
+        <div className="skeleton skeleton-line w-28 h-3" />
+        <div className="skeleton skeleton-line w-60 h-8" />
+        <div className="skeleton skeleton-line w-45 h-4" />
+      </div>
+      <AwardGridSkeleton count={3} />
+    </div>
+  );
+}
+
+export function AwardGridSkeleton({ count = 3 }: { count?: number }) {
+  return (
+    <div className="award-grid" role="status" aria-label="Loading award categories">
+      {Array.from({ length: count }).map((_, i) => (
+        <div className="award-card skeleton-card" key={i} aria-hidden="true">
+          <div className="award-card-top">
+            <div className="skeleton skeleton-pill w-24" />
+            <div className="skeleton skeleton-pill w-20" />
+          </div>
+          <div className="skeleton skeleton-line w-75 h-6" style={{ marginTop: 18 }} />
+          <div className="skeleton skeleton-line w-100 h-4" style={{ marginTop: 12 }} />
+          <div className="skeleton skeleton-line w-85 h-4" style={{ marginTop: 8 }} />
+          <div className="skeleton skeleton-line w-55 h-3" style={{ marginTop: 18 }} />
+          <div className="skeleton skeleton-line w-35 h-4" style={{ marginTop: 26 }} />
+        </div>
+      ))}
+    </div>
+  );
+}
+
+export function NominationsGridSkeleton({ count = 2 }: { count?: number }) {
+  return (
+    <div className="my-nominations" role="status" aria-label="Loading nominations">
+      {Array.from({ length: count }).map((_, i) => (
+        <div className="nomination-card skeleton-card" key={i} aria-hidden="true">
+          <div className="nomination-card-head">
+            <div className="skeleton skeleton-pill w-24" />
+            <div className="skeleton skeleton-pill w-20" />
+          </div>
+          <div className="skeleton skeleton-line w-70 h-6" style={{ marginTop: 16 }} />
+          <div className="skeleton skeleton-line w-50 h-4" style={{ marginTop: 10 }} />
+          <div className="skeleton skeleton-line w-60 h-3" style={{ marginTop: 12 }} />
+          <div className="skeleton skeleton-line w-100 h-4" style={{ marginTop: 18 }} />
+          <div className="skeleton skeleton-line w-40 h-4" style={{ marginTop: 18 }} />
+        </div>
+      ))}
+    </div>
+  );
+}
+
+export function NominatePageSkeleton() {
+  return (
+    <div className="page-container nomination-page" role="status" aria-label="Loading nomination form">
+      <div className="skeleton skeleton-line w-28 h-4" style={{ marginBottom: 18 }} />
+      <div className="skeleton skeleton-line w-45 h-8" style={{ marginBottom: 10 }} />
+      <div className="skeleton skeleton-line w-60 h-4" style={{ marginBottom: 32 }} />
+      <div className="nomination-layout">
+        <div className="nomination-summary skeleton-card" aria-hidden="true">
+          <div className="skeleton" style={{ height: 150, borderRadius: 12, marginBottom: 18 }} />
+          <div className="skeleton skeleton-line w-35 h-3" />
+          <div className="skeleton skeleton-line w-80 h-6" style={{ marginTop: 12 }} />
+          <div className="skeleton skeleton-line w-100 h-4" style={{ marginTop: 12 }} />
+          <div className="skeleton skeleton-line w-90 h-4" style={{ marginTop: 8 }} />
+        </div>
+        <div className="nomination-form-card skeleton-card" aria-hidden="true">
+          <div className="skeleton skeleton-line w-100 h-6" style={{ marginBottom: 24 }} />
+          <div className="skeleton skeleton-line w-50 h-6" style={{ marginBottom: 14 }} />
+          <div className="form-grid">
+            {Array.from({ length: 6 }).map((_, i) => (
+              <div key={i}>
+                <div className="skeleton skeleton-line w-35 h-3" style={{ marginBottom: 8 }} />
+                <div className="skeleton skeleton-line w-100 h-10" />
+              </div>
+            ))}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+export function AdminDashboardSkeleton() {
+  return (
+    <div role="status" aria-label="Loading dashboard">
+      <div className="skeleton-stack" style={{ marginBottom: 28 }}>
+        <div className="skeleton skeleton-line w-24 h-3" />
+        <div className="skeleton skeleton-line w-45 h-8" />
+        <div className="skeleton skeleton-line w-55 h-4" />
+      </div>
+      <div className="stat-grid" aria-hidden="true">
+        {Array.from({ length: 5 }).map((_, i) => (
+          <div className="stat-card skeleton-card" key={i}>
+            <div className="skeleton skeleton-box-sm" style={{ marginBottom: 16 }} />
+            <div className="skeleton skeleton-line w-60 h-3" />
+            <div className="skeleton skeleton-line w-35 h-8" style={{ marginTop: 12 }} />
+          </div>
+        ))}
+      </div>
+      <div className="dashboard-grid" aria-hidden="true">
+        <div className="panel skeleton-card" style={{ padding: 26 }}>
+          <div className="skeleton skeleton-line w-40 h-5" />
+          <div className="skeleton skeleton-line w-55 h-3" style={{ marginTop: 8 }} />
+          <div style={{ display: 'flex', gap: 28, alignItems: 'center', marginTop: 26 }}>
+            <div className="skeleton skeleton-circle-lg" />
+            <div style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: 18 }}>
+              <div className="skeleton skeleton-line w-100 h-4" />
+              <div className="skeleton skeleton-line w-100 h-4" />
+              <div className="skeleton skeleton-line w-100 h-4" />
+            </div>
+          </div>
+        </div>
+        <div className="panel skeleton-card" style={{ padding: 26, minHeight: 240 }}>
+          <div className="skeleton skeleton-line w-45 h-3" />
+          <div className="skeleton skeleton-line w-75 h-8" style={{ marginTop: 18 }} />
+          <div className="skeleton skeleton-line w-85 h-4" style={{ marginTop: 14 }} />
+          <div className="skeleton skeleton-line w-40 h-10" style={{ marginTop: 28 }} />
+        </div>
+      </div>
+      <div className="panel">
+        <TableSkeleton rows={4} cols={4} />
+      </div>
+    </div>
+  );
+}
+
+export function TableSkeleton({ rows = 5, cols = 5 }: { rows?: number; cols?: number }) {
+  return (
+    <div className="skeleton-table" role="status" aria-label="Loading records">
+      {Array.from({ length: rows }).map((_, r) => (
+        <div className="skeleton-table-row" key={r} aria-hidden="true">
+          {Array.from({ length: cols }).map((__, c) => (
+            <div
+              key={c}
+              className={`skeleton skeleton-line h-4 ${c === 0 ? 'w-75' : 'w-55'}`}
+            />
+          ))}
+        </div>
+      ))}
+    </div>
+  );
+}
+
+export function SessionsSkeleton() {
+  return (
+    <div className="session-list" role="status" aria-label="Loading sessions">
+      {Array.from({ length: 2 }).map((_, i) => (
+        <div className="session-row" key={i} aria-hidden="true">
+          <div className="skeleton skeleton-box-sm" />
+          <div style={{ flex: 1 }}>
+            <div className="skeleton skeleton-line w-60 h-4" />
+            <div className="skeleton skeleton-line w-40 h-3" style={{ marginTop: 8 }} />
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+export function ProfileDetailSkeleton() {
+  return (
+    <div role="status" aria-label="Loading profile details" aria-hidden="true">
+      <div style={{ display: 'flex', gap: 16, alignItems: 'center', marginBottom: 22 }}>
+        <div className="skeleton skeleton-circle-md" />
+        <div style={{ flex: 1 }}>
+          <div className="skeleton skeleton-line w-45 h-5" />
+          <div className="skeleton skeleton-line w-60 h-3" style={{ marginTop: 8 }} />
+        </div>
+      </div>
+      <div className="skeleton skeleton-line w-100 h-10" style={{ marginBottom: 10 }} />
+      <div className="skeleton skeleton-line w-100 h-10" />
     </div>
   );
 }

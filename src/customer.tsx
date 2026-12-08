@@ -27,15 +27,17 @@ import { useAuth } from './context';
 import { api, queryString, send, uploadFile, RequestError } from './api';
 import { useDebounce, useResource } from './hooks';
 import {
+  AwardGridSkeleton,
   Empty,
   ErrorBox,
   Modal,
+  NominatePageSkeleton,
   NominationDetails,
+  NominationsGridSkeleton,
   NominationTimeline,
   PageHeading,
   Pagination,
   SearchBox,
-  Spinner,
   Status,
   formatDate,
 } from './components';
@@ -350,7 +352,7 @@ export function Home() {
           </Link>
         </div>
         {loading ? (
-          <Spinner />
+          <AwardGridSkeleton count={3} />
         ) : error ? (
           <ErrorBox message={error} retry={reload} />
         ) : (
@@ -734,7 +736,7 @@ export function AwardsPage() {
         </span>
       </div>
       {loading ? (
-        <Spinner />
+        <AwardGridSkeleton count={6} />
       ) : error ? (
         <ErrorBox message={error} retry={reload} />
       ) : data?.items.length ? (
@@ -917,7 +919,7 @@ export function NominatePage() {
     }
   }
 
-  if (loading) return <Spinner />;
+  if (loading) return <NominatePageSkeleton />;
   if (error)
     return (
       <div className="page-container">
@@ -1562,7 +1564,7 @@ export function MyNominations() {
         </select>
       </div>
       {loading ? (
-        <Spinner />
+        <NominationsGridSkeleton count={2} />
       ) : error ? (
         <ErrorBox message={error} retry={reload} />
       ) : data?.items.length ? (

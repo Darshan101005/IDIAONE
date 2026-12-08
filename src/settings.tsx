@@ -15,7 +15,7 @@ import {
 } from 'lucide-react';
 import { useAuth } from './context';
 import { api, send, uploadFile, RequestError } from './api';
-import { PageHeading, UserAvatar, formatDate } from './components';
+import { PageHeading, SessionsSkeleton, UserAvatar, formatDate } from './components';
 import type { SessionItem, User } from './types';
 
 const INDIAN_STATES = [
@@ -693,7 +693,7 @@ export function AccountSettings({ embedded = false }: { embedded?: boolean }) {
             </div>
             <div className="session-list">
               {loadingSessions ? (
-                <p className="muted">Loading sessions…</p>
+                <SessionsSkeleton />
               ) : (
                 sessions.map((s) => (
                   <div key={s.id} className="session-row">

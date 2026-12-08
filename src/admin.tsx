@@ -23,15 +23,17 @@ import { ASSETS } from './assets';
 import { api, queryString, send, RequestError } from './api';
 import { useDebounce, useResource } from './hooks';
 import {
+  AdminDashboardSkeleton,
   Empty,
   ErrorBox,
   Modal,
   NominationDetails,
   PageHeading,
   Pagination,
+  ProfileDetailSkeleton,
   SearchBox,
-  Spinner,
   Status,
+  TableSkeleton,
   UserAvatar,
   formatDate,
 } from './components';
@@ -49,7 +51,7 @@ function formatAuditLabel(action: string) {
 
 export function AdminDashboard() {
   const { data, error, loading, reload } = useResource<Stats>('/admin/dashboard');
-  if (loading) return <Spinner />;
+  if (loading) return <AdminDashboardSkeleton />;
   if (error) return <ErrorBox message={error} retry={reload} />;
   if (!data) return null;
   const cards = [
@@ -294,7 +296,7 @@ export function AdminNominations() {
       </div>
       <section className="panel">
         {loading ? (
-          <Spinner />
+          <TableSkeleton rows={5} cols={5} />
         ) : error ? (
           <ErrorBox message={error} retry={reload} />
         ) : data?.items.length ? (
@@ -483,7 +485,7 @@ export function AdminAwards() {
       </div>
       <section className="panel">
         {loading ? (
-          <Spinner />
+          <TableSkeleton rows={5} cols={5} />
         ) : error ? (
           <ErrorBox message={error} retry={reload} />
         ) : data?.items.length ? (
@@ -661,7 +663,7 @@ export function AdminUsers() {
       </div>
       <section className="panel">
         {loading ? (
-          <Spinner />
+          <TableSkeleton rows={5} cols={5} />
         ) : error ? (
           <ErrorBox message={error} retry={reload} />
         ) : data?.items.length ? (
@@ -732,7 +734,7 @@ function UserDetail({ id }: { id: string }) {
     `/admin/users/${id}`,
   );
   return loading ? (
-    <Spinner />
+    <ProfileDetailSkeleton />
   ) : error ? (
     <ErrorBox message={error} retry={reload} />
   ) : data ? (
@@ -865,7 +867,7 @@ export function AdminAdmins() {
       </div>
       <section className="panel">
         {loading ? (
-          <Spinner />
+          <TableSkeleton rows={5} cols={5} />
         ) : error ? (
           <ErrorBox message={error} retry={reload} />
         ) : data?.items.length ? (
