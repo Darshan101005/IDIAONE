@@ -43,6 +43,7 @@ import {
   verifyTotpCode,
 } from './totp';
 import { deleteCloudinaryAsset, uploadImageBuffer } from './cloudinary';
+import { responseCache } from './cache';
 
 export const api = Router();
 const ok = (res: any, data: unknown, status = 200) =>
@@ -302,20 +303,56 @@ api.get('/awards', async (req, res) => {
       { title: { $regex: escapeRegex(p.search), $options: 'i' } },
       { description: { $regex: escapeRegex(p.search), $options: 'i' } },
     ];
-  if (req.query.discipline)
-    filter.discipline = z
-      .enum(['Digital', 'Lifestyle', 'Arts', 'Impact', 'Junior'])
-      .parse(req.query.discipline);
-  ok(res, await list(Award, filter, p, undefined, '-reservationRevision'));
+  const discipline = req.query.discipline
+    ? z.enum(['Digital', 'Lifestyle', 'Arts', 'Impact', 'Junior']).parse(req.query.discipline)
+    : '';
+  if (discipline) filter.discipline = discipline;
+
+  const useCache = process.env.NODE_ENV !== 'test';
+  const cacheKey = `awards:list:${p.page}:${p.limit}:${discipline}:${p.search.toLowerCase()}`;
+  res.set('Cache-Control', 'public, max-age=30, stale-while-revalidate=60');
+  res.set('Vary', 'Accept-Encoding');
+
+  if (useCache) {
+    const hit = responseCache.get(cacheKey);
+    if (hit) {
+      res.set('X-Cache', 'HIT');
+      return ok(res, hit);
+    }
+  }
+  const data = await list(Award, filter, p, undefined, '-reservationRevision');
+  if (useCache) {
+    responseCache.set(cacheKey, data, 60_000);
+    res.set('X-Cache', 'MISS');
+  }
+  ok(res, data);
 });
 
 api.get('/awards/:id', async (req, res) => {
-  const award = await Award.findOne({ _id: objectId.parse(req.params.id), active: true })
+  const id = objectId.parse(req.params.id);
+  const useCache = process.env.NODE_ENV !== 'test';
+  const cacheKey = `awards:item:${id}`;
+  res.set('Cache-Control', 'public, max-age=30, stale-while-revalidate=60');
+  res.set('Vary', 'Accept-Encoding');
+
+  if (useCache) {
+    const hit = responseCache.get(cacheKey);
+    if (hit) {
+      res.set('X-Cache', 'HIT');
+      return ok(res, hit);
+    }
+  }
+  const award = await Award.findOne({ _id: id, active: true })
     .select('-reservationRevision')
     .lean()
     .maxTimeMS(5000);
   if (!award) throw new ApiError(404, 'NOT_FOUND', 'Award category is unavailable.');
-  ok(res, { award });
+  const payload = { award };
+  if (useCache) {
+    responseCache.set(cacheKey, payload, 60_000);
+    res.set('X-Cache', 'MISS');
+  }
+  ok(res, payload);
 });
 
 api.post(
@@ -598,6 +635,7 @@ api.get('/admin/awards', async (req, res) => {
 api.post('/admin/awards', async (req, res) => {
   const input = awardSchema.parse(req.body);
   const award = await Award.create({ ...input, slug: slugify(input.title) || randomUUID() });
+  responseCache.invalidatePrefix('awards:');
   ok(res, { award }, 201);
 });
 
@@ -613,6 +651,7 @@ api.patch('/admin/awards/:id', async (req, res) => {
     { new: true, runValidators: true, maxTimeMS: 5000 },
   );
   if (!award) throw new ApiError(404, 'NOT_FOUND', 'Award not found.');
+  responseCache.invalidatePrefix('awards:');
   ok(res, { award });
 });
 

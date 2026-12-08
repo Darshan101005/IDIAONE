@@ -9,7 +9,36 @@ export class RequestError extends Error {
   }
 }
 
+type CacheRecord = { data: unknown; storedAt: number };
+const swrCache = new Map<string, CacheRecord>();
+const MAX_CLIENT_CACHE = 80;
+
+export function getCachedResource<T>(path: string, maxAgeMs = 300_000): { data: T; fresh: boolean } | null {
+  const hit = swrCache.get(path);
+  if (!hit) return null;
+  const age = Date.now() - hit.storedAt;
+  if (age > maxAgeMs) {
+    swrCache.delete(path);
+    return null;
+  }
+  return { data: hit.data as T, fresh: age < 15_000 };
+}
+
+export function setCachedResource(path: string, data: unknown) {
+  if (swrCache.has(path)) swrCache.delete(path);
+  else if (swrCache.size >= MAX_CLIENT_CACHE) {
+    const oldest = swrCache.keys().next().value;
+    if (oldest !== undefined) swrCache.delete(oldest);
+  }
+  swrCache.set(path, { data, storedAt: Date.now() });
+}
+
+export function clearClientCache() {
+  swrCache.clear();
+}
+
 export async function api<T>(path: string, options: RequestInit = {}): Promise<T> {
+  const method = (options.method ?? 'GET').toUpperCase();
   const isFormData = typeof FormData !== 'undefined' && options.body instanceof FormData;
   const response = await fetch(`/api${path}`, {
     credentials: 'include',
@@ -28,6 +57,7 @@ export async function api<T>(path: string, options: RequestInit = {}): Promise<T
   if (!response.ok || !payload?.success) {
     const code = payload?.error?.code ?? 'REQUEST_FAILED';
     if (response.status === 401 && path !== '/auth/me' && !path.startsWith('/auth/login')) {
+      clearClientCache();
       window.dispatchEvent(new Event('session-expired'));
     }
     throw new RequestError(
@@ -36,6 +66,9 @@ export async function api<T>(path: string, options: RequestInit = {}): Promise<T
       payload?.error?.message ?? 'Unable to complete your request right now.',
       payload?.error?.details,
     );
+  }
+  if (method !== 'GET') {
+    clearClientCache();
   }
   return payload.data as T;
 }
