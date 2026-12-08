@@ -1,4 +1,5 @@
 import express from 'express';
+import compression from 'compression';
 import helmet from 'helmet';
 import cookieParser from 'cookie-parser';
 import mongoose from 'mongoose';
@@ -10,14 +11,25 @@ import { ZodError } from 'zod';
 import { config } from './config';
 import { api } from './routes';
 import { ApiError, sameOrigin, rateLimit } from './security';
+
 export const logger = pino({
   level: config.NODE_ENV === 'test' ? 'silent' : 'info',
-  redact: ['password', 'passwordHash', 'cookie', 'authorization', 'MONGODB_URI'],
+  redact: [
+    'password',
+    'passwordHash',
+    'cookie',
+    'authorization',
+    'MONGODB_URI',
+    'CLOUDINARY_API_SECRET',
+  ],
 });
+
 export const app = express();
 app.disable('x-powered-by');
 app.set('query parser', 'simple');
 app.set('trust proxy', config.TRUST_PROXY_HOPS);
+
+app.use(compression({ threshold: 1024 }));
 app.use(
   helmet({
     contentSecurityPolicy: {
@@ -29,12 +41,32 @@ app.use(
         fontSrc: ["'self'"],
         connectSrc: ["'self'"],
         objectSrc: ["'none'"],
+        baseUri: ["'self'"],
+        formAction: ["'self'"],
         frameAncestors: ["'none'"],
         upgradeInsecureRequests: config.NODE_ENV === 'production' ? [] : null,
       },
     },
+    frameguard: { action: 'deny' },
+    referrerPolicy: { policy: 'strict-origin-when-cross-origin' },
+    crossOriginOpenerPolicy: { policy: 'same-origin' },
+    crossOriginResourcePolicy: { policy: 'same-origin' },
+    crossOriginEmbedderPolicy: false,
+    permittedCrossDomainPolicies: { permittedPolicies: 'none' },
+    hsts:
+      config.NODE_ENV === 'production'
+        ? { maxAge: 31_536_000, includeSubDomains: true, preload: true }
+        : false,
   }),
 );
+app.use((_req, res, next) => {
+  res.set(
+    'Permissions-Policy',
+    'camera=(), microphone=(), geolocation=(), payment=(), usb=(), browsing-topics=()',
+  );
+  next();
+});
+
 app.use((req, res, next) => {
   req.requestId = randomUUID();
   res.set('X-Request-Id', req.requestId);
@@ -53,12 +85,14 @@ app.use((req, res, next) => {
   );
   next();
 });
+
 app.get('/api/health', (_req, res) =>
   res.status(mongoose.connection.readyState === 1 ? 200 : 503).json({
     success: mongoose.connection.readyState === 1,
     data: { status: mongoose.connection.readyState === 1 ? 'ready' : 'unavailable' },
   }),
 );
+
 app.use(
   '/api',
   (_req, res, next) => {
@@ -71,15 +105,34 @@ app.use(
   rateLimit('api', 300, 60_000),
   api,
 );
+
 app.use('/api', (_req, _res) => {
   throw new ApiError(404, 'NOT_FOUND', 'API route not found.');
 });
+
 if (existsSync(resolve('dist/index.html'))) {
-  app.use(express.static(resolve('dist'), { maxAge: '1h', index: false }));
+  app.use(
+    '/assets',
+    express.static(resolve('dist/assets'), {
+      maxAge: '1y',
+      immutable: true,
+      etag: true,
+    }),
+  );
+  app.use(
+    '/fonts',
+    express.static(resolve('dist/fonts'), {
+      maxAge: '1y',
+      immutable: true,
+      etag: true,
+    }),
+  );
+  app.use(express.static(resolve('dist'), { maxAge: '1h', index: false, etag: true }));
   app.get('/{*path}', (_req, res) => {
     res.set('Cache-Control', 'no-cache').sendFile(resolve('dist/index.html'));
   });
 }
+
 app.use((error: any, req: express.Request, res: express.Response, _next: express.NextFunction) => {
   let status = 500,
     code = 'INTERNAL_ERROR',
