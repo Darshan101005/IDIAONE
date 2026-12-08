@@ -24,6 +24,7 @@ import { api, queryString, send, RequestError } from './api';
 import { useDebounce, useResource } from './hooks';
 import {
   AdminDashboardSkeleton,
+  CustomSelect,
   Empty,
   ErrorBox,
   Modal,
@@ -364,11 +365,16 @@ export function AdminNominations() {
             <div className="form-stack">
               <label>
                 Nomination status
-                <select value={reviewStatus} onChange={(e) => setReviewStatus(e.target.value)}>
-                  {['Pending', 'Accepted', 'Rejected'].map((s) => (
-                    <option key={s}>{s}</option>
-                  ))}
-                </select>
+                <CustomSelect
+                  ariaLabel="Nomination status"
+                  value={reviewStatus}
+                  onChange={setReviewStatus}
+                  options={[
+                    { value: 'Pending', label: 'Pending' },
+                    { value: 'Accepted', label: 'Accepted' },
+                    { value: 'Rejected', label: 'Rejected' },
+                  ]}
+                />
               </label>
               <label>
                 Review remarks
@@ -470,18 +476,20 @@ export function AdminAwards() {
           }}
           placeholder="Search award categories"
         />
-        <select
-          aria-label="Filter category availability"
+        <CustomSelect
+          compact
+          ariaLabel="Filter category availability"
           value={active}
-          onChange={(e) => {
-            setActive(e.target.value);
+          onChange={(val) => {
+            setActive(val);
             setPage(1);
           }}
-        >
-          <option value="">All categories</option>
-          <option value="true">Active</option>
-          <option value="false">Inactive</option>
-        </select>
+          options={[
+            { value: '', label: 'All categories' },
+            { value: 'true', label: 'Active' },
+            { value: 'false', label: 'Inactive' },
+          ]}
+        />
       </div>
       <section className="panel">
         {loading ? (
@@ -553,14 +561,15 @@ export function AdminAwards() {
             </label>
             <label>
               Discipline
-              <select
+              <CustomSelect
+                ariaLabel="Discipline"
                 value={form.discipline}
-                onChange={(e) => setForm({ ...form, discipline: e.target.value })}
-              >
-                {['Digital', 'Lifestyle', 'Arts', 'Impact', 'Junior'].map((s) => (
-                  <option key={s}>{s}</option>
-                ))}
-              </select>
+                onChange={(val) => setForm({ ...form, discipline: val })}
+                options={['Digital', 'Lifestyle', 'Arts', 'Impact', 'Junior'].map((s) => ({
+                  value: s,
+                  label: s,
+                }))}
+              />
             </label>
             <label>
               Description

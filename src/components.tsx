@@ -1,7 +1,8 @@
-import { useEffect, useRef, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import {
   Check,
+  ChevronDown,
   ChevronLeft,
   ChevronRight,
   Search,
@@ -280,6 +281,90 @@ export function PageHeading({
         <p>{description}</p>
       </div>
       {action}
+    </div>
+  );
+}
+
+export type SelectOption = {
+  value: string;
+  label: string;
+  disabled?: boolean;
+};
+
+export function CustomSelect({
+  value,
+  onChange,
+  options,
+  placeholder = 'Select an option',
+  ariaLabel,
+  compact = false,
+}: {
+  value: string;
+  onChange: (value: string) => void;
+  options: SelectOption[];
+  placeholder?: string;
+  ariaLabel?: string;
+  compact?: boolean;
+}) {
+  const [open, setOpen] = useState(false);
+  const wrapRef = useRef<HTMLDivElement>(null);
+  const active = options.find((o) => o.value === value);
+
+  useEffect(() => {
+    if (!open) return;
+    function onDocClick(e: MouseEvent) {
+      if (wrapRef.current && !wrapRef.current.contains(e.target as Node)) setOpen(false);
+    }
+    function onKey(e: KeyboardEvent) {
+      if (e.key === 'Escape') setOpen(false);
+    }
+    document.addEventListener('mousedown', onDocClick);
+    document.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('mousedown', onDocClick);
+      document.removeEventListener('keydown', onKey);
+    };
+  }, [open]);
+
+  return (
+    <div
+      ref={wrapRef}
+      className={`custom-select ${open ? 'open' : ''} ${compact ? 'compact' : ''}`}
+    >
+      <button
+        type="button"
+        className={`custom-select-trigger ${!active || active.value === '' ? 'is-placeholder' : ''}`}
+        aria-haspopup="listbox"
+        aria-expanded={open}
+        aria-label={ariaLabel}
+        onClick={() => setOpen((v) => !v)}
+      >
+        <span>{active ? active.label : placeholder}</span>
+        <ChevronDown size={16} className="custom-select-chevron" />
+      </button>
+      {open && (
+        <ul className="custom-select-menu" role="listbox" aria-label={ariaLabel}>
+          {options.map((opt) => {
+            const isSelected = opt.value === value;
+            return (
+              <li key={opt.value} role="option" aria-selected={isSelected}>
+                <button
+                  type="button"
+                  disabled={opt.disabled}
+                  className={isSelected ? 'selected' : ''}
+                  onClick={() => {
+                    onChange(opt.value);
+                    setOpen(false);
+                  }}
+                >
+                  <span>{opt.label}</span>
+                  {isSelected && <Check size={15} />}
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+      )}
     </div>
   );
 }

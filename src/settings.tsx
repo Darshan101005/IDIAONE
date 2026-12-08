@@ -15,7 +15,7 @@ import {
 } from 'lucide-react';
 import { useAuth } from './context';
 import { api, send, uploadFile, RequestError } from './api';
-import { PageHeading, SessionsSkeleton, UserAvatar, formatDate } from './components';
+import { CustomSelect, PageHeading, SessionsSkeleton, UserAvatar, formatDate } from './components';
 import type { SessionItem, User } from './types';
 
 const INDIAN_STATES = [
@@ -391,17 +391,15 @@ export function AccountSettings({ embedded = false }: { embedded?: boolean }) {
                 </label>
                 <label>
                   State / Region
-                  <select
+                  <CustomSelect
+                    ariaLabel="State or region"
                     value={profile.state}
-                    onChange={(e) => setProfile({ ...profile, state: e.target.value })}
-                  >
-                    <option value="">Select state</option>
-                    {INDIAN_STATES.filter(Boolean).map((s) => (
-                      <option key={s} value={s}>
-                        {s}
-                      </option>
-                    ))}
-                  </select>
+                    onChange={(val) => setProfile({ ...profile, state: val })}
+                    options={[
+                      { value: '', label: 'Select state' },
+                      ...INDIAN_STATES.filter(Boolean).map((s) => ({ value: s, label: s })),
+                    ]}
+                  />
                 </label>
                 <label>
                   City

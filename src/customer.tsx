@@ -28,6 +28,7 @@ import { api, queryString, send, uploadFile, RequestError } from './api';
 import { useDebounce, useResource } from './hooks';
 import {
   AwardGridSkeleton,
+  CustomSelect,
   Empty,
   ErrorBox,
   Modal,
@@ -1083,29 +1084,31 @@ export function NominatePage() {
                     </label>
                     <label>
                       Gender
-                      <select
+                      <CustomSelect
+                        ariaLabel="Gender"
                         value={form.gender}
-                        onChange={(e) => update('gender', e.target.value)}
-                      >
-                        <option value="">Select an option</option>
-                        <option>Male</option>
-                        <option>Female</option>
-                        <option>Other</option>
-                        <option>Prefer not to say</option>
-                      </select>
+                        onChange={(val) => update('gender', val)}
+                        options={[
+                          { value: '', label: 'Select an option' },
+                          { value: 'Male', label: 'Male' },
+                          { value: 'Female', label: 'Female' },
+                          { value: 'Other', label: 'Other' },
+                          { value: 'Prefer not to say', label: 'Prefer not to say' },
+                        ]}
+                      />
                     </label>
                     <label>
                       Age group *
-                      <select
+                      <CustomSelect
+                        ariaLabel="Age group"
                         value={form.ageGroup}
-                        onChange={(e) => update('ageGroup', e.target.value)}
-                      >
-                        {['8-17', '18-25', '26-40', '41+'].map((v) => (
-                          <option key={v} value={v} disabled={!award.ageGroups.includes(v)}>
-                            {v} years
-                          </option>
-                        ))}
-                      </select>
+                        onChange={(val) => update('ageGroup', val)}
+                        options={['8-17', '18-25', '26-40', '41+'].map((v) => ({
+                          value: v,
+                          label: `${v} years`,
+                          disabled: !award.ageGroups.includes(v),
+                        }))}
+                      />
                     </label>
                     <label>
                       Email address *
@@ -1143,14 +1146,15 @@ export function NominatePage() {
                     </label>
                     <label>
                       State / Region
-                      <select value={form.state} onChange={(e) => update('state', e.target.value)}>
-                        <option value="">Select state</option>
-                        {INDIAN_STATES.map((s) => (
-                          <option key={s} value={s}>
-                            {s}
-                          </option>
-                        ))}
-                      </select>
+                      <CustomSelect
+                        ariaLabel="State or region"
+                        value={form.state}
+                        onChange={(val) => update('state', val)}
+                        options={[
+                          { value: '', label: 'Select state' },
+                          ...INDIAN_STATES.map((s) => ({ value: s, label: s })),
+                        ]}
+                      />
                     </label>
                     <label>
                       City
@@ -1193,13 +1197,15 @@ export function NominatePage() {
                         </label>
                         <label>
                           Relationship *
-                          <select
+                          <CustomSelect
+                            ariaLabel="Guardian relationship"
                             value={form.guardianRelationship}
-                            onChange={(e) => update('guardianRelationship', e.target.value)}
-                          >
-                            <option>Parent</option>
-                            <option>Legal guardian</option>
-                          </select>
+                            onChange={(val) => update('guardianRelationship', val)}
+                            options={[
+                              { value: 'Parent', label: 'Parent' },
+                              { value: 'Legal guardian', label: 'Legal guardian' },
+                            ]}
+                          />
                         </label>
                         <label>
                           Guardian email *
@@ -1298,16 +1304,12 @@ export function NominatePage() {
                     <div className="form-grid">
                       <label>
                         Primary social platform *
-                        <select
+                        <CustomSelect
+                          ariaLabel="Primary social platform"
                           value={form.primaryPlatform}
-                          onChange={(e) => update('primaryPlatform', e.target.value)}
-                        >
-                          {PLATFORMS.map((p) => (
-                            <option key={p} value={p}>
-                              {p}
-                            </option>
-                          ))}
-                        </select>
+                          onChange={(val) => update('primaryPlatform', val)}
+                          options={PLATFORMS.map((p) => ({ value: p, label: p }))}
+                        />
                       </label>
                       <label>
                         Primary profile URL *
@@ -1549,19 +1551,21 @@ export function MyNominations() {
       </div>
       <div className="list-heading">
         <h2>My nominations</h2>
-        <select
-          aria-label="Filter nominations by status"
+        <CustomSelect
+          compact
+          ariaLabel="Filter nominations by status"
           value={status}
-          onChange={(e) => {
-            setStatus(e.target.value);
+          onChange={(val) => {
+            setStatus(val);
             setPage(1);
           }}
-        >
-          <option value="">All statuses</option>
-          {['Pending', 'Accepted', 'Rejected'].map((s) => (
-            <option key={s}>{s}</option>
-          ))}
-        </select>
+          options={[
+            { value: '', label: 'All statuses' },
+            { value: 'Pending', label: 'Pending' },
+            { value: 'Accepted', label: 'Accepted' },
+            { value: 'Rejected', label: 'Rejected' },
+          ]}
+        />
       </div>
       {loading ? (
         <NominationsGridSkeleton count={2} />
