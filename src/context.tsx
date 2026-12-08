@@ -26,7 +26,7 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
       const saved = window.localStorage.getItem('ocai-theme');
       if (saved === 'dark' || saved === 'light') return saved;
     } catch {
-      // ignore storage errors
+      return 'light';
     }
     return 'light';
   });
@@ -36,7 +36,7 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     try {
       window.localStorage.setItem('ocai-theme', theme);
     } catch {
-      // ignore storage errors
+      return;
     }
   }, [theme]);
 

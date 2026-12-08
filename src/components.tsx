@@ -105,7 +105,11 @@ export function NominationsGridSkeleton({ count = 2 }: { count?: number }) {
 
 export function NominatePageSkeleton() {
   return (
-    <div className="page-container nomination-page" role="status" aria-label="Loading nomination form">
+    <div
+      className="page-container nomination-page"
+      role="status"
+      aria-label="Loading nomination form"
+    >
       <div className="skeleton skeleton-line w-28 h-4" style={{ marginBottom: 18 }} />
       <div className="skeleton skeleton-line w-45 h-8" style={{ marginBottom: 10 }} />
       <div className="skeleton skeleton-line w-60 h-4" style={{ marginBottom: 32 }} />
@@ -184,10 +188,7 @@ export function TableSkeleton({ rows = 5, cols = 5 }: { rows?: number; cols?: nu
       {Array.from({ length: rows }).map((_, r) => (
         <div className="skeleton-table-row" key={r} aria-hidden="true">
           {Array.from({ length: cols }).map((__, c) => (
-            <div
-              key={c}
-              className={`skeleton skeleton-line h-4 ${c === 0 ? 'w-75' : 'w-55'}`}
-            />
+            <div key={c} className={`skeleton skeleton-line h-4 ${c === 0 ? 'w-75' : 'w-55'}`} />
           ))}
         </div>
       ))}

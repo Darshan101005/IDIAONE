@@ -61,7 +61,7 @@ export async function deleteCloudinaryAsset(publicId: string) {
   try {
     await cloudinary.uploader.destroy(publicId, { resource_type: 'image' });
   } catch {
-    // Non-fatal cleanup
+    return;
   }
 }
 

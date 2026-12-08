@@ -1,4 +1,3 @@
-// Official OCAI 2026 media assets hosted in Cloudinary folder IDIAONE/brand
 export const ASSETS = {
   'about-01':
     'https://res.cloudinary.com/elzudamj/image/upload/f_auto,q_auto/v1796712498/IDIAONE/brand/about-01.webp',

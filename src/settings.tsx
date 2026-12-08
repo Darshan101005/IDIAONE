@@ -58,7 +58,6 @@ export function AccountSettings({ embedded = false }: { embedded?: boolean }) {
   const { user, setUser } = useAuth();
   const [tab, setTab] = useState<'profile' | '2fa' | 'security'>('profile');
 
-  // Profile state
   const [profile, setProfile] = useState({
     name: user?.name ?? '',
     phone: user?.phone ?? '',
@@ -72,7 +71,6 @@ export function AccountSettings({ embedded = false }: { embedded?: boolean }) {
   const [uploadingAvatar, setUploadingAvatar] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
 
-  // Password state
   const [pwForm, setPwForm] = useState({
     currentPassword: '',
     newPassword: '',
@@ -80,11 +78,9 @@ export function AccountSettings({ embedded = false }: { embedded?: boolean }) {
   });
   const [savingPw, setSavingPw] = useState(false);
 
-  // Sessions state
   const [sessions, setSessions] = useState<SessionItem[]>([]);
   const [loadingSessions, setLoadingSessions] = useState(false);
 
-  // 2FA state
   const [setupData, setSetupData] = useState<{
     qrDataUrl: string;
     manualKey: string;
