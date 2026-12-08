@@ -1,6 +1,7 @@
 # Dependencies & build output
 node_modules/
 dist/
+.vercel
 
 # Environment & secrets
 .env

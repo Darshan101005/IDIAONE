@@ -1,11 +1,15 @@
 import mongoose from 'mongoose';
 import { config } from './config';
+
 mongoose.set('strictQuery', true);
 mongoose.set('bufferCommands', false);
+
 export async function connectDatabase() {
+  if (mongoose.connection.readyState === 1) return;
+  const isServerless = Boolean(process.env.VERCEL);
   await mongoose.connect(config.MONGODB_URI, {
-    maxPoolSize: 30,
-    minPoolSize: 2,
+    maxPoolSize: isServerless ? 10 : 30,
+    minPoolSize: isServerless ? 0 : 2,
     maxConnecting: 2,
     serverSelectionTimeoutMS: 10000,
     socketTimeoutMS: 15000,

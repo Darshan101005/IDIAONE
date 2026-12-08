@@ -49,7 +49,7 @@ export const api = Router();
 const ok = (res: any, data: unknown, status = 200) =>
   res.status(status).json({ success: true, data });
 const authThrottle = rateLimit('auth', 20, 15 * 60_000);
-const dummyHash = await bcrypt.hash(randomUUID(), 12);
+const dummyHashPromise = bcrypt.hash(randomUUID(), 12);
 
 const upload = multer({
   storage: multer.memoryStorage(),
@@ -88,7 +88,10 @@ api.post('/auth/register', authThrottle, async (req, res) => {
 api.post('/auth/login', authThrottle, async (req, res) => {
   const input = loginSchema.parse(req.body);
   const user = await User.findOne({ email: input.email }).select('+passwordHash').maxTimeMS(5000);
-  const matches = await bcrypt.compare(input.password, user?.passwordHash ?? dummyHash);
+  const matches = await bcrypt.compare(
+    input.password,
+    user?.passwordHash ?? (await dummyHashPromise),
+  );
   if (!user || !matches)
     throw new ApiError(401, 'INVALID_CREDENTIALS', 'Email or password is incorrect.');
   if (user.twoFactorEnabled) {

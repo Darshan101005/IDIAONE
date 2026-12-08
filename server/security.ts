@@ -144,7 +144,13 @@ export const userOnly: RequestHandler = (req, _res, next) => {
 };
 
 export const sameOrigin: RequestHandler = (req, _res, next) => {
-  if (!['GET', 'HEAD', 'OPTIONS'].includes(req.method) && req.get('origin') !== config.APP_ORIGIN)
+  if (['GET', 'HEAD', 'OPTIONS'].includes(req.method)) return next();
+  const origin = req.get('origin');
+  const allowed = new Set<string>([config.APP_ORIGIN]);
+  if (process.env.VERCEL_URL) allowed.add(`https://${process.env.VERCEL_URL}`);
+  if (process.env.VERCEL_PROJECT_PRODUCTION_URL)
+    allowed.add(`https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}`);
+  if (!origin || !allowed.has(origin))
     throw new ApiError(403, 'ORIGIN_REJECTED', 'The request origin is not allowed.');
   next();
 };
