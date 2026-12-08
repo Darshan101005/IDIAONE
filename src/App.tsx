@@ -1,0 +1,230 @@
+import { useEffect, useState } from 'react';
+import { Routes, Route, Link, NavLink, Navigate, Outlet, useLocation } from 'react-router-dom';
+import {
+  Layers,
+  LayoutDashboard,
+  LogOut,
+  Users,
+  ClipboardList,
+  Menu,
+  X,
+  ShieldCheck,
+  ExternalLink,
+} from 'lucide-react';
+import { useAuth } from './context';
+import { Brand, Spinner, ErrorBox } from './components';
+import { Home, AuthPage, AwardsPage, NominatePage, MyNominations } from './customer';
+import { AdminDashboard, AdminNominations, AdminAwards, AdminUsers } from './admin';
+
+function Protected({ admin = false }: { admin?: boolean }) {
+  const { user, loading } = useAuth();
+  const location = useLocation();
+  if (loading) return <Spinner />;
+  if (!user)
+    return (
+      <Navigate
+        to={`/login?next=${encodeURIComponent(location.pathname + location.search)}`}
+        replace
+      />
+    );
+  if (admin && user.role !== 'admin') return <Navigate to="/my-nominations" replace />;
+  return <Outlet />;
+}
+
+function PublicLayout() {
+  const { user, logout } = useAuth(),
+    [open, setOpen] = useState(false),
+    [error, setError] = useState('');
+  const location = useLocation();
+  useEffect(() => {
+    setOpen(false);
+    window.scrollTo(0, 0);
+  }, [location.pathname]);
+  return (
+    <>
+      <a className="skip-link" href="#main">
+        Skip to content
+      </a>
+      <header className="site-header">
+        <div className="nav-wrap">
+          <Brand />
+          <nav className={open ? 'public-nav open' : 'public-nav'} aria-label="Main navigation">
+            <NavLink to="/" end>
+              Home
+            </NavLink>
+            <NavLink to="/awards">Award categories</NavLink>
+            {user && <NavLink to="/my-nominations">My nominations</NavLink>}
+            {user?.role === 'admin' && <NavLink to="/admin">Admin console</NavLink>}
+            <a href="/#how-it-works">How it works</a>
+          </nav>
+          <div className="nav-actions">
+            {user ? (
+              <>
+                <span className="avatar" title={user.name}>
+                  {user.name.slice(0, 1)}
+                </span>
+                <button
+                  className="icon-button"
+                  aria-label="Sign out"
+                  onClick={() => logout().catch((e) => setError(e.message))}
+                >
+                  <LogOut size={18} />
+                </button>
+              </>
+            ) : (
+              <>
+                <Link className="nav-login" to="/login">
+                  Sign in
+                </Link>
+                <Link className="button small" to="/register">
+                  Get started
+                </Link>
+              </>
+            )}
+            <button
+              className="icon-button menu-toggle"
+              aria-label={open ? 'Close navigation' : 'Open navigation'}
+              onClick={() => setOpen(!open)}
+            >
+              {open ? <X /> : <Menu />}
+            </button>
+          </div>
+        </div>
+      </header>
+      {error && <ErrorBox message={error} />}
+      <main id="main">
+        <Outlet />
+      </main>
+      <footer className="site-footer">
+        <div className="footer-main">
+          <Brand />
+          <p>
+            One Creators Asia Impact Awards 2026.
+            <br />
+            Recognising creativity, influence, and meaningful impact across Asia.
+          </p>
+          <a href="https://ocai.idiaone.com/" target="_blank" rel="noopener noreferrer">
+            Official OCAI portal <ExternalLink size={14} />
+          </a>
+        </div>
+        <div className="footer-bottom">
+          <span>© 2026 One Creators Asia Impact Awards · Presented by IdiaOne Events</span>
+          <span>Chennai · Asia Creator Recognition</span>
+          <span>Honouring originality and community impact.</span>
+        </div>
+      </footer>
+    </>
+  );
+}
+
+function AdminLayout() {
+  const { user, logout } = useAuth(),
+    [open, setOpen] = useState(false),
+    [error, setError] = useState('');
+  const location = useLocation();
+  useEffect(() => setOpen(false), [location.pathname]);
+  return (
+    <div className="admin-layout">
+      <a className="skip-link" href="#admin-main">
+        Skip to content
+      </a>
+      <aside className={`sidebar ${open ? 'open' : ''}`}>
+        <Brand compact />
+        <div className="workspace-label">MANAGEMENT WORKSPACE</div>
+        <nav aria-label="Admin navigation">
+          {[
+            { to: '/admin', label: 'Overview', icon: LayoutDashboard, end: true },
+            { to: '/admin/nominations', label: 'Nominations', icon: ClipboardList },
+            { to: '/admin/awards', label: 'Award categories', icon: Layers },
+            { to: '/admin/users', label: 'Registered users', icon: Users },
+          ].map(({ to, label, icon: Icon, end }) => (
+            <NavLink key={to} to={to} end={end}>
+              <Icon size={18} />
+              {label}
+            </NavLink>
+          ))}
+        </nav>
+        <div className="sidebar-bottom">
+          <div className="secure-note">
+            <ShieldCheck size={19} />
+            <span>
+              Administrator workspace<small>Role-protected access</small>
+            </span>
+          </div>
+          <Link to="/">
+            Visit creator portal <ExternalLink size={15} />
+          </Link>
+          <button onClick={() => logout().catch((e) => setError(e.message))}>
+            <LogOut size={17} /> Sign out
+          </button>
+        </div>
+      </aside>
+      <div className="admin-body">
+        <header className="admin-header">
+          <button
+            className="icon-button menu-toggle"
+            aria-label="Toggle admin navigation"
+            onClick={() => setOpen(!open)}
+          >
+            <Menu />
+          </button>
+          <span>
+            OCAI Awards <span className="header-slash">/</span> <strong>2026 Edition</strong>
+          </span>
+          <div className="admin-identity">
+            <span className="avatar">{user?.name.slice(0, 1)}</span>
+            <span>
+              {user?.name}
+              <small>Administrator</small>
+            </span>
+          </div>
+        </header>
+        <main id="admin-main" className="admin-main">
+          {error && <ErrorBox message={error} />}
+          <Outlet />
+        </main>
+        <footer className="admin-footer">
+          One Creators Asia Impact Awards · IdiaOne Events <span>2026 Edition</span>
+        </footer>
+      </div>
+    </div>
+  );
+}
+
+export default function App() {
+  return (
+    <Routes>
+      <Route element={<PublicLayout />}>
+        <Route index element={<Home />} />
+        <Route path="awards" element={<AwardsPage />} />
+        <Route path="login" element={<AuthPage />} />
+        <Route path="register" element={<AuthPage register />} />
+        <Route element={<Protected />}>
+          <Route path="nominate/:awardId" element={<NominatePage />} />
+          <Route path="my-nominations" element={<MyNominations />} />
+        </Route>
+        <Route
+          path="*"
+          element={
+            <div className="not-found">
+              <span className="eyebrow">404 · PAGE NOT FOUND</span>
+              <h1>A different stage awaits.</h1>
+              <p>This page could not be found.</p>
+              <Link className="button" to="/">
+                Back to home
+              </Link>
+            </div>
+          }
+        />
+      </Route>
+      <Route element={<Protected admin />}>
+        <Route path="admin" element={<AdminLayout />}>
+          <Route index element={<AdminDashboard />} />
+          <Route path="nominations" element={<AdminNominations />} />
+          <Route path="awards" element={<AdminAwards />} />
+          <Route path="users" element={<AdminUsers />} />
+        </Route>
+      </Route>
+    </Routes>
+  );
+}

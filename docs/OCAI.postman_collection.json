@@ -1,0 +1,247 @@
+{
+  "info": {
+    "name": "OCAI Awards 2026 — REST API",
+    "description": "Complete REST API collection for One Creators Asia Impact Awards 2026 (Authentication, Award Discovery, Transaction-Safe Nominations, and Admin Management). Retain cookies across requests and include Origin header on mutations.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://127.0.0.1:4000/api" },
+    { "key": "origin", "value": "http://127.0.0.1:5173" },
+    { "key": "awardId", "value": "" },
+    { "key": "nominationId", "value": "" },
+    { "key": "userId", "value": "" }
+  ],
+  "item": [
+    {
+      "name": "Health",
+      "item": [
+        {
+          "name": "GET Health Readiness",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/health"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Authentication",
+      "item": [
+        {
+          "name": "POST Register Creator",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Origin", "value": "{{origin}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Aanya Kapoor\",\n  \"email\": \"aanya.kapoor@example.com\",\n  \"password\": \"StrongCreatorPass!2026\"\n}"
+            },
+            "url": "{{baseUrl}}/auth/register"
+          }
+        },
+        {
+          "name": "POST Login",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Origin", "value": "{{origin}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"darshanvenkatesan2005@gmail.com\",\n  \"password\": \"REPLACE_WITH_PASSWORD\"\n}"
+            },
+            "url": "{{baseUrl}}/auth/login"
+          }
+        },
+        {
+          "name": "GET Current Session User",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/auth/me"
+          }
+        },
+        {
+          "name": "POST Logout",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Origin", "value": "{{origin}}" }],
+            "url": "{{baseUrl}}/auth/logout"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Public Awards",
+      "item": [
+        {
+          "name": "GET Award Categories (Search & Filter)",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/awards?page=1&limit=6&discipline=Digital&search="
+          }
+        },
+        {
+          "name": "GET Award Category by ID",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/awards/{{awardId}}"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Creator Nominations",
+      "item": [
+        {
+          "name": "POST Submit Adult Nomination",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Origin", "value": "{{origin}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"awardId\": \"{{awardId}}\",\n  \"nominateFor\": \"self\",\n  \"nomineeName\": \"Aanya Kapoor\",\n  \"ageGroup\": \"18-25\",\n  \"email\": \"aanya.kapoor@example.com\",\n  \"mobile\": \"+919876543210\",\n  \"socialUrl\": \"https://instagram.com/aanyakapoor.creates\",\n  \"bio\": \"Visual storyteller producing short-form cultural documentaries and educational creator series across Asia.\"\n}"
+            },
+            "url": "{{baseUrl}}/nominations"
+          }
+        },
+        {
+          "name": "POST Submit Junior Nomination (Ages 8-17 with Guardian)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Origin", "value": "{{origin}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"awardId\": \"{{awardId}}\",\n  \"nominateFor\": \"someone\",\n  \"nomineeName\": \"Rohan Verma\",\n  \"ageGroup\": \"8-17\",\n  \"email\": \"rohan.verma@example.com\",\n  \"mobile\": \"+919876543210\",\n  \"socialUrl\": \"https://youtube.com/@rohanverma\",\n  \"bio\": \"Young illustrator and science communicator creating animated explainers for school communities.\",\n  \"guardian\": {\n    \"name\": \"Meera Verma\",\n    \"relationship\": \"Parent\",\n    \"email\": \"meera.verma@example.com\",\n    \"mobile\": \"+919876543211\",\n    \"consent\": true\n  }\n}"
+            },
+            "url": "{{baseUrl}}/nominations"
+          }
+        },
+        {
+          "name": "GET My Nominations",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/nominations/me?page=1&limit=10"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Admin Management",
+      "item": [
+        {
+          "name": "GET Admin Dashboard Metrics",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/admin/dashboard"
+          }
+        },
+        {
+          "name": "GET All Nominations (Paginated & Filtered)",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/admin/nominations?page=1&limit=10&status=Pending&search="
+          }
+        },
+        {
+          "name": "GET Nomination Details",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/admin/nominations/{{nominationId}}"
+          }
+        },
+        {
+          "name": "PATCH Update Nomination Status & Remarks",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              { "key": "Origin", "value": "{{origin}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"Accepted\",\n  \"remarks\": \"Original storytelling craft and strong community engagement.\",\n  \"revision\": 0\n}"
+            },
+            "url": "{{baseUrl}}/admin/nominations/{{nominationId}}/status"
+          }
+        },
+        {
+          "name": "GET Admin Award Categories",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/admin/awards?page=1&limit=10"
+          }
+        },
+        {
+          "name": "POST Create Award Category",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Origin", "value": "{{origin}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Visual Arts Spotlight\",\n  \"description\": \"Celebrating visual storytellers, illustrators, and independent design collectives.\",\n  \"eligibility\": \"Creators aged 18+ with an original public portfolio.\",\n  \"discipline\": \"Arts\",\n  \"ageGroups\": [\"18-25\", \"26-40\", \"41+\"],\n  \"active\": true\n}"
+            },
+            "url": "{{baseUrl}}/admin/awards"
+          }
+        },
+        {
+          "name": "PATCH Update Award Category",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              { "key": "Origin", "value": "{{origin}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"active\": false\n}"
+            },
+            "url": "{{baseUrl}}/admin/awards/{{awardId}}"
+          }
+        },
+        {
+          "name": "GET Registered Users",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/admin/users?page=1&limit=10&search="
+          }
+        },
+        {
+          "name": "GET User Details & Associated Nominations",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/admin/users/{{userId}}"
+          }
+        },
+        {
+          "name": "POST Add Administrator",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Origin", "value": "{{origin}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Secondary Administrator\",\n  \"email\": \"jury-lead@idiaone.com\",\n  \"password\": \"StrongAdminPass!2026\"\n}"
+            },
+            "url": "{{baseUrl}}/admin/admins"
+          }
+        }
+      ]
+    }
+  ]
+}
+

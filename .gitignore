@@ -1,0 +1,29 @@
+# Dependencies & build output
+node_modules/
+dist/
+
+# Environment & secrets
+.env
+.env.*
+.env.example
+
+# Temporary, local database, and log files
+tmp/
+.local/
+*.log
+*.tmp
+
+# Tests, dev-only tooling, and test results
+tests/
+artifacts/
+test-results/
+playwright-report/
+coverage/
+playwright.config.ts
+vitest.config.ts
+scripts/local.ts
+scripts/load.ts
+scripts/export-samples.ts
+docs/VERIFICATION.md
+docs/ASSESSMENT.md
+.github/
