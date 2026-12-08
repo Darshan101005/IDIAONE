@@ -16,6 +16,15 @@ import {
   UserCog,
   ShieldCheck,
   BookmarkCheck,
+  Instagram,
+  Youtube,
+  Linkedin,
+  Facebook,
+  Twitter,
+  MapPin,
+  Clock,
+  Mail,
+  Phone,
 } from 'lucide-react';
 import { useAuth, useTheme } from './context';
 import { Brand, Spinner, UserAvatar } from './components';
@@ -212,20 +221,85 @@ function PublicLayout() {
         <Outlet />
       </main>
       <footer className="site-footer">
-        <div className="footer-main">
-          <Brand />
-          <p>
-            One Creators Asia Impact Awards 2026.
-            <br />
-            Recognising creativity, influence, and meaningful impact across Asia.
-          </p>
-          <a href="https://ocai.idiaone.com/" target="_blank" rel="noopener noreferrer">
-            Official OCAI portal <ExternalLink size={14} />
-          </a>
+        <div className="footer-grid">
+          <div className="footer-brand-col">
+            <Brand />
+            <p className="footer-desc">
+              One Creators Asia Impact Awards 2026 — India &amp; Asia&apos;s premier creator
+              recognition, awards stage, expo, and networking platform.
+            </p>
+            <div className="footer-socials" aria-label="Social media presence">
+              {[
+                { label: 'Instagram', Icon: Instagram },
+                { label: 'YouTube', Icon: Youtube },
+                { label: 'LinkedIn', Icon: Linkedin },
+                { label: 'X', Icon: Twitter },
+                { label: 'Facebook', Icon: Facebook },
+              ].map(({ label, Icon }) => (
+                <span key={label} className="social-badge" title={label} aria-label={label}>
+                  <Icon size={16} />
+                </span>
+              ))}
+            </div>
+          </div>
+
+          <div className="footer-col">
+            <h4>EVENT DETAILS</h4>
+            <ul className="footer-info-list">
+              <li>
+                <MapPin size={15} />
+                <div>
+                  <strong>Location</strong>
+                  <span>Chennai, Tamil Nadu</span>
+                </div>
+              </li>
+              <li>
+                <Clock size={15} />
+                <div>
+                  <strong>Expo Timings</strong>
+                  <span>09:30 AM – 06:40 PM</span>
+                </div>
+              </li>
+              <li>
+                <Clock size={15} />
+                <div>
+                  <strong>Awards Gala</strong>
+                  <span>03:00 PM – 07:30 PM</span>
+                </div>
+              </li>
+            </ul>
+          </div>
+
+          <div className="footer-col">
+            <h4>CONTACT DESK</h4>
+            <ul className="footer-info-list">
+              <li>
+                <Mail size={15} />
+                <div>
+                  <strong>Honors &amp; Nominations</strong>
+                  <span>honors@idiaone.com</span>
+                </div>
+              </li>
+              <li>
+                <Mail size={15} />
+                <div>
+                  <strong>Partners &amp; Media</strong>
+                  <span>partners@idiaone.com · hi@idiaone.com</span>
+                </div>
+              </li>
+              <li>
+                <Phone size={15} />
+                <div>
+                  <strong>Enquiries</strong>
+                  <span>+91 81388 35381</span>
+                </div>
+              </li>
+            </ul>
+          </div>
         </div>
         <div className="footer-bottom">
           <span>© 2026 One Creators Asia Impact Awards · Presented by IdiaOne Events</span>
-          <span>Chennai · Asia Creator Recognition</span>
+          <span>Chennai · Tamil Nadu</span>
           <span>Honouring originality and community impact.</span>
         </div>
       </footer>
