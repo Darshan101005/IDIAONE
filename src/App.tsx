@@ -190,6 +190,11 @@ function PublicLayout() {
             )}
             {user?.role === 'admin' && <NavLink to="/admin">Admin console</NavLink>}
             <a href="/#how-it-works">How it works</a>
+            {!user && (
+              <Link className="mobile-nav-cta" to="/register">
+                Get started
+              </Link>
+            )}
           </nav>
           <div className="nav-actions">
             <ThemeToggle />
@@ -200,7 +205,7 @@ function PublicLayout() {
                 <Link className="nav-login" to="/login">
                   Sign in
                 </Link>
-                <Link className="button small" to="/register">
+                <Link className="button small nav-get-started" to="/register">
                   Get started
                 </Link>
               </>
