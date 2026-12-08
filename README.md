@@ -2,6 +2,7 @@
 
 A full-stack MERN application for **One Creators Asia Impact Awards 2026** — featuring award discovery, creator nominations, guardian consent handling, jury review, and administrator management. Built with React, TypeScript, Express, Mongoose, and MongoDB multi-document transactions, styled with OCAI burgundy-and-gold glassmorphism and official OCAI campaign imagery.
 
+**Live Deployment:** https://ocai-awards.vercel.app  
 **Repository:** https://github.com/Darshan101005/IDIAONE
 
 ## Setup and Run
