@@ -28,3 +28,5 @@ scripts/export-samples.ts
 docs/VERIFICATION.md
 docs/ASSESSMENT.md
 .github/
+
+.vercel

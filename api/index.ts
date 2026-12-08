@@ -22,3 +22,4 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
   await ensureReady();
   return (app as unknown as (r: IncomingMessage, s: ServerResponse) => void)(req, res);
 }
+
